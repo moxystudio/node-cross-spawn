@@ -7,6 +7,7 @@ const mkdirp = require('mkdirp');
 const childProcess = require('child_process');
 const pathKey = require('path-key')();
 const run = require('./util/run');
+const spawn = require('../index');
 
 const isWin = process.platform === 'win32';
 
@@ -145,6 +146,23 @@ run.methods.forEach((method) => {
             expect(stdout).toBe(args.join('\n'));
         });
 
+        it('should handle arguments with sequences of backslashes', async () => {
+            // A sequence of backslashes swallowing a closing quote would split these into extra arguments
+            const args = [
+                'a\\b',
+                'a\\"b',
+                'a\\\\"b',
+                'x\\\\" --evil',
+                'C:\\dir\\',
+                'C:\\dir\\\\',
+                '\\\\server\\share\\',
+            ];
+
+            const { stdout } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args));
+
+            expect(stdout).toBe(args.join('\n'));
+        });
+
         if (isWin) {
             it('should double escape when executing `node_modules/.bin/<file>.cmd`', async () => {
                 mkdirp.sync(`${__dirname}/fixtures/node_modules/.bin`);
@@ -156,6 +174,110 @@ run.methods.forEach((method) => {
                 const { stdout } = await run(method, `${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim`, [arg]);
 
                 expect(stdout).toBe(arg);
+            });
+
+            it('should reject arguments with line breaks when executing `node_modules/.bin/<file>.cmd`', () => {
+                mkdirp.sync(`${__dirname}/fixtures/node_modules/.bin`);
+                fs.writeFileSync(`${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim.cmd`,
+                    fs.readFileSync(`${__dirname}/fixtures/echo-cmd-shim.cmd`));
+
+                const command = `${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim`;
+
+                expect(() => run(method, command, ['foo\necho injected'])).toThrow(TypeError);
+                expect(() => run(method, command, ['foo\recho injected'])).toThrow(TypeError);
+            });
+
+            it('should escape arguments when executing a batch file outside `node_modules/.bin`', async () => {
+                // Batch files that proxy arguments with %* make cmd.exe parse them a second time
+                const args = [
+                    'hello',
+                    'foo bar',
+                    '%PATH%',
+                    'x^y',
+                    'C:\\dir\\',
+                    'C:\\dir\\\\',
+                    'x\\\\" --evil',
+                    '',
+                    '" & echo injected & "',
+                    '\\" & echo injected & \\"',
+                    'a"b & echo injected',
+                    '"|echo injected',
+                    '"(foo|bar>baz|foz)"',
+                ];
+
+                const { stdout } = await run(method, `${__dirname}/fixtures/echo-forward.bat`, args);
+
+                expect(stdout).toBe(args.join('\n'));
+            });
+
+            it('should escape arguments when executing a batch file that reads them with "%~1"', async () => {
+                const args = [
+                    'hello',
+                    'foo bar',
+                    'a&b',
+                    '%PATH%',
+                    '!PATH!',
+                    'x^y',
+                    'C:\\dir\\',
+                    '"quoted"',
+                    '" & echo injected & "',
+                    '"|echo injected',
+                ];
+
+                for (const arg of args) {
+                    const { stdout } = await run(method, `${__dirname}/fixtures/echo-first-quoted.bat`, [arg]); // eslint-disable-line no-await-in-loop
+
+                    expect(stdout).toBe(arg);
+                }
+            });
+
+            it('should escape arguments when a batch file name has trailing dots or spaces', async () => {
+                // Windows strips trailing dots and spaces from file names, so cmd.exe still runs the batch file
+                const arg = '" & echo injected & "';
+                const commands = [
+                    `${__dirname}/fixtures/echo-forward.bat `,
+                    `${__dirname}/fixtures/echo-forward.bat.`,
+                    `${__dirname}/fixtures/echo-forward `,
+                    `${__dirname}/fixtures/echo-forward. `,
+                ];
+
+                for (const command of commands) {
+                    let stdout;
+
+                    try {
+                        ({ stdout } = await run(method, command, [arg])); // eslint-disable-line no-await-in-loop
+                    } catch (err) {
+                        stdout = err.stdout || '';
+                    }
+
+                    expect(stdout).not.toMatch(/^injected/m);
+                }
+            });
+
+            it('should enable command extensions and disable delayed expansion in cmd.exe', () => {
+                const parsed = spawn._parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
+
+                expect(parsed.args.slice(0, 5)).toEqual(['/d', '/e:on', '/v:off', '/s', '/c']);
+            });
+        }
+
+        if (isWin) {
+            it('should not expand environment variables in arguments, even if a variable named `VAR^` exists', async () => {
+                // See https://github.com/moxystudio/node-cross-spawn/issues/171
+                const env = { ...process.env, 'CROSS_SPAWN_TEST^': '"&echo injected', CROSS_SPAWN_TEST: 'expanded' };
+                const args = ['%CROSS_SPAWN_TEST%', '"%CROSS_SPAWN_TEST%"'];
+
+                const { stdout: stdout1 } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args), { env });
+                const { stdout: stdout2 } = await run(method, `${__dirname}/fixtures/echo-forward.bat`, args, { env });
+
+                expect(stdout1).toBe(args.join('\n'));
+                expect(stdout2).toBe(args.join('\n'));
+            });
+        }
+
+        if (isWin && run.isForceShell(method)) {
+            it('should reject arguments with line breaks when a shell is needed', () => {
+                expect(() => run(method, 'node', [`${__dirname}/fixtures/echo`, 'foo\nbar'])).toThrow(TypeError);
             });
         }
 
