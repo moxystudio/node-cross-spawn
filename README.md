@@ -12,10 +12,13 @@ A cross platform solution to node's spawn and spawnSync.
 
 ## Installation
 
-Node.js version 8 and up:
+Node.js 22 and up:
 `$ npm install cross-spawn`
 
-Node.js version 7 and under:
+Node.js 8 to 21:
+`$ npm install cross-spawn@7`
+
+Node.js 7 and under:
 `$ npm install cross-spawn@6`
 
 ## Why
@@ -27,7 +30,6 @@ Node has issues when using spawn on Windows:
 - Has problems running commands with [spaces](https://github.com/nodejs/node/issues/7367)
 - Has problems running commands with posix relative paths (e.g.: `./my-folder/my-executable`)
 - Has an [issue](https://github.com/moxystudio/node-cross-spawn/issues/82) with command shims (files in `node_modules/.bin/`), where arguments with quotes and parenthesis would result in [invalid syntax error](https://github.com/moxystudio/node-cross-spawn/blob/e77b8f22a416db46b6196767bcd35601d7e11d54/test/index.test.js#L149)
-- No `options.shell` support on node `<v4.8`
 
 All these issues are handled correctly by `cross-spawn`.
 There are some known modules, such as [win-spawn](https://github.com/ForbesLindesay/win-spawn), that try to solve this but they are either broken or provide faulty escaping of shell arguments.
@@ -53,10 +55,9 @@ const result = spawn.sync('npm', ['list', '-g', '-depth', '0'], { stdio: 'inheri
 
 ### Using `options.shell` as an alternative to `cross-spawn`
 
-Starting from node `v4.8`, `spawn` has a `shell` option that allows you run commands from within a shell. This new option solves
+Node's `spawn` has a `shell` option that allows you run commands from within a shell. This option solves
 the [PATHEXT](https://github.com/joyent/node/issues/2318) issue but:
 
-- It's not supported in node `<v4.8`
 - You must manually escape the command and arguments which is very error prone, specially when passing user input
 - There are a lot of other unresolved issues from the [Why](#why) section that you must take into account
 
@@ -64,7 +65,7 @@ If you are using the `shell` option to spawn a command in a cross platform way, 
 
 ### `options.shell` support
 
-While `cross-spawn` adds support for `options.shell` in node `<v4.8`, all of its enhancements are disabled.
+When `options.shell` is used, all of `cross-spawn`'s enhancements are disabled.
 
 This mimics the Node.js behavior. More specifically, the command and its arguments will not be automatically escaped nor shebang support will be offered. This is by design because if you are using `options.shell` you are probably targeting a specific platform anyway and you don't want things to get into your way.
 
