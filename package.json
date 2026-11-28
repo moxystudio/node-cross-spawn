@@ -42,8 +42,7 @@
   },
   "dependencies": {
     "path-key": "^4.0.0",
-    "shebang-command": "^2.0.0",
-    "which": "^2.0.1"
+    "shebang-command": "^2.0.0"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
