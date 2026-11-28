@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [7.1.1](https://github.com/moxystudio/node-cross-spawn/compare/v7.1.0...v7.1.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* always quote commands run through cmd.exe ([d0ead35](https://github.com/moxystudio/node-cross-spawn/commit/d0ead352a7380492cbb0f6548fa86f19448323c9))
+
 ## [7.1.0](https://github.com/moxystudio/node-cross-spawn/compare/v7.0.6...v7.1.0) (2026-11-28)
 
 
