@@ -320,6 +320,16 @@ run.methods.forEach((method) => {
             assert.deepEqual(options, {});
         });
 
+        if (run.isMethodSync(method)) {
+            it('should not set `error` if there is no error', () => {
+                // Like Node.js, see https://github.com/moxystudio/node-cross-spawn/issues/151
+                const result = spawn.sync('node', ['-e', '0'], { forceShell: run.isForceShell(method) });
+
+                assert.equal(result.status, 0);
+                assert.ok(!('error' in result));
+            });
+        }
+
         it('should give correct exit code', async () => {
             await assert.rejects(async () => run(method, 'node', [`${__dirname}/fixtures/exit-25`]), { exitCode: 25 });
         });
@@ -540,7 +550,7 @@ if (isWin) {
         it('should resolve relative shebangs with a custom cwd', async () => {
             const result = await spawnFromWorker('./fixtures/shebang', __dirname);
 
-            assert.equal(result.error, null);
+            assert.equal(result.error, undefined);
             assert.equal(result.status, 0);
             assert.equal(result.stdout, 'shebang works!');
         });
@@ -548,7 +558,7 @@ if (isWin) {
         it('should resolve relative shebangs with a `file:` URL as custom cwd', async () => {
             const result = await spawnFromWorker('./fixtures/shebang', pathToFileURL(`${__dirname}/`));
 
-            assert.equal(result.error, null);
+            assert.equal(result.error, undefined);
             assert.equal(result.status, 0);
             assert.equal(result.stdout, 'shebang works!');
         });

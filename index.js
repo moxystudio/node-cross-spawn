@@ -26,7 +26,12 @@ function spawnSync(command, args, options) {
     const result = cp.spawnSync(parsed.command, parsed.args, parsed.options);
 
     // Analyze if the command does not exist, see: https://github.com/IndigoUnited/node-cross-spawn/issues/16
-    result.error = result.error || enoent.verifyENOENTSync(result.status, parsed);
+    // Like Node.js, `error` is only set if there's an error
+    const error = result.error || enoent.verifyENOENTSync(result.status, parsed);
+
+    if (error) {
+        result.error = error;
+    }
 
     return result;
 }
