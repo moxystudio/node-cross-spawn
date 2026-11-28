@@ -12,10 +12,10 @@ A cross platform solution to node's spawn and spawnSync.
 
 ## Installation
 
-Node.js 22 and up:
+Node.js 22.13 and up:
 `$ npm install cross-spawn`
 
-Node.js 8 to 21:
+Node.js 8 to 22.12:
 `$ npm install cross-spawn@7`
 
 Node.js 7 and under:
