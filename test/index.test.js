@@ -264,10 +264,17 @@ run.methods.forEach((method) => {
                 }
             });
 
-            it('should enable command extensions and disable delayed expansion in cmd.exe', () => {
+            it('should turn echo off, enable command extensions and disable delayed expansion in cmd.exe', () => {
                 const parsed = spawn._parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
 
-                assert.deepEqual(parsed.args.slice(0, 5), ['/d', '/e:on', '/v:off', '/s', '/c']);
+                assert.deepEqual(parsed.args.slice(0, 6), ['/d', '/q', '/e:on', '/v:off', '/s', '/c']);
+            });
+
+            it('should not print the commands of batch files without `@echo off`', async () => {
+                // See https://github.com/moxystudio/node-cross-spawn/issues/135
+                const { stdout } = await run(method, `${__dirname}/fixtures/say-hello-echo-on.bat`);
+
+                assert.equal(stdout.trim(), 'hello');
             });
         }
 
