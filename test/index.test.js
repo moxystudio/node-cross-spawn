@@ -4,7 +4,8 @@ const { describe, it, before, after, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
-const pathKey = require('path-key')();
+const childProcess = require('child_process');
+const pathKey = require('path-key').default();
 const run = require('./util/run');
 const spawn = require('../index');
 
@@ -24,6 +25,14 @@ function waitForClose(cp) {
         });
     });
 }
+
+it('should load without printing warnings', () => {
+    // Some dependencies are ES modules, and require() of an ES module prints an ExperimentalWarning on some Node.js versions
+    const { status, stderr } = childProcess.spawnSync(process.execPath, ['-e', `require(${JSON.stringify(path.resolve(__dirname, '..'))})`]);
+
+    assert.equal(status, 0);
+    assert.equal(stderr.toString(), '');
+});
 
 run.methods.forEach((method) => {
     describe(method, () => {
