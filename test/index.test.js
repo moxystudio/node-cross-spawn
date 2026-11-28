@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
 const childProcess = require('child_process');
+const util = require('util');
 const pathKey = require('path-key').default();
 const run = require('./util/run');
 const spawn = require('../index');
@@ -382,6 +383,8 @@ run.methods.forEach((method) => {
                 assert.ok(err.message.includes('ENOENT'));
                 assert.ok(!err.message.includes('undefined'));
                 assert.equal(err.code, 'ENOENT');
+                assert.equal(typeof err.errno, 'number');
+                assert.equal(util.getSystemErrorName(err.errno), 'ENOENT');
                 assert.ok(err.syscall.includes(syscall));
                 assert.ok(!err.syscall.includes('undefined'));
                 assert.ok(err.path.includes('somecommandthatwillneverexist'));
