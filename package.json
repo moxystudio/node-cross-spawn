@@ -28,8 +28,8 @@
     "lint": "eslint .",
     "test": "node --test --experimental-test-coverage --test-coverage-include=index.js --test-coverage-include=\"lib/**/*.js\" --test-coverage-exclude=\"lib/**/*.test.js\" \"test/*.test.js\" \"lib/**/*.test.js\"",
     "prerelease": "npm t && npm run lint",
-    "release": "standard-version",
-    "postrelease": "git push --follow-tags origin HEAD && npm publish",
+    "release": "commit-and-tag-version",
+    "postrelease": "npm stage publish",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -46,14 +46,14 @@
     "which": "^2.0.1"
   },
   "devDependencies": {
-    "@commitlint/cli": "^20.5.3",
-    "@commitlint/config-conventional": "^20.5.3",
-    "@eslint/js": "^9.39.5",
-    "eslint": "^9.39.5",
-    "globals": "^16.5.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "commit-and-tag-version": "^13.5.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
     "husky": "^9.1.7",
-    "lint-staged": "^15.5.2",
-    "standard-version": "^9.5.0"
+    "lint-staged": "^17.6.3"
   },
   "engines": {
     "node": ">=22.13.0"

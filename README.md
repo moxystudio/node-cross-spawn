@@ -96,7 +96,21 @@ Remember to always test your code on Windows!
 ## Tests
 
 `$ npm test`   
-`$ npm test -- --watch` during development
+`$ node --test --watch "test/*.test.js" "lib/**/*.test.js"` during development
+
+
+## Releasing
+
+Releases use npm's [staged publishing](https://docs.npmjs.com/cli/commands/npm-stage), so a version only goes live after a maintainer approves it with 2FA:
+
+1. `$ npm run release` runs the tests and lint, bumps the version, updates `CHANGELOG.md`, commits and tags locally, then stages the package with `npm stage publish`. Nothing is public yet.
+2. `$ npm stage list cross-spawn` shows the stage ID. Optionally, inspect the tarball with `npm stage download <stage-id>`.
+3. `$ npm stage approve <stage-id>` asks for 2FA and publishes the version.
+4. `$ git push --follow-tags origin HEAD` pushes the release commit and tag.
+
+To abort instead, run `npm stage reject <stage-id>`, then delete the local tag and reset the release commit. Nothing was pushed, so nothing else needs undoing.
+
+This needs a version of npm that has the `npm stage` command.
 
 
 ## License
