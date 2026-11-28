@@ -52,12 +52,12 @@ function runAsync(command, args, options) {
         let stderr = null;
 
         cp.stdout && cp.stdout.on('data', (data) => {
-            stdout = stdout || new Buffer('');
+            stdout = stdout || Buffer.alloc(0);
             stdout = Buffer.concat([stdout, data]);
         });
 
         cp.stderr && cp.stderr.on('data', (data) => {
-            stderr = stderr || new Buffer('');
+            stderr = stderr || Buffer.alloc(0);
             stderr = Buffer.concat([stderr, data]);
         });
 
