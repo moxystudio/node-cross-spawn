@@ -37,7 +37,7 @@ module.exports = [
         files: ['index.js', 'lib/**/*.js'],
         ignores: ['lib/**/*.test.js'],
         languageOptions: {
-            ecmaVersion: 2015,
+            ecmaVersion: 2024,
             sourceType: 'commonjs',
             globals: globals.node,
         },
