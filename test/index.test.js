@@ -2,8 +2,6 @@
 
 const path = require('path');
 const fs = require('fs');
-const rimraf = require('rimraf');
-const mkdirp = require('mkdirp');
 const childProcess = require('child_process');
 const pathKey = require('path-key')();
 const run = require('./util/run');
@@ -17,9 +15,9 @@ run.methods.forEach((method) => {
     describe(method, () => {
         const originalPathEnv = process.env[pathKey];
 
-        beforeAll(() => mkdirp.sync(`${__dirname}/tmp`));
+        beforeAll(() => fs.mkdirSync(`${__dirname}/tmp`, { recursive: true }));
 
-        afterAll(() => rimraf.sync(`${__dirname}/tmp`));
+        afterAll(() => fs.rmSync(`${__dirname}/tmp`, { recursive: true, force: true }));
 
         afterEach(() => {
             jest.restoreAllMocks();
@@ -165,7 +163,7 @@ run.methods.forEach((method) => {
 
         if (isWin) {
             it('should double escape when executing `node_modules/.bin/<file>.cmd`', async () => {
-                mkdirp.sync(`${__dirname}/fixtures/node_modules/.bin`);
+                fs.mkdirSync(`${__dirname}/fixtures/node_modules/.bin`, { recursive: true });
                 fs.writeFileSync(`${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim.cmd`,
                     fs.readFileSync(`${__dirname}/fixtures/echo-cmd-shim.cmd`));
 
@@ -177,7 +175,7 @@ run.methods.forEach((method) => {
             });
 
             it('should reject arguments with line breaks when executing `node_modules/.bin/<file>.cmd`', () => {
-                mkdirp.sync(`${__dirname}/fixtures/node_modules/.bin`);
+                fs.mkdirSync(`${__dirname}/fixtures/node_modules/.bin`, { recursive: true });
                 fs.writeFileSync(`${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim.cmd`,
                     fs.readFileSync(`${__dirname}/fixtures/echo-cmd-shim.cmd`));
 
@@ -225,7 +223,7 @@ run.methods.forEach((method) => {
                 ];
 
                 for (const arg of args) {
-                    const { stdout } = await run(method, `${__dirname}/fixtures/echo-first-quoted.bat`, [arg]); // eslint-disable-line no-await-in-loop
+                    const { stdout } = await run(method, `${__dirname}/fixtures/echo-first-quoted.bat`, [arg]);
 
                     expect(stdout).toBe(arg);
                 }
@@ -245,7 +243,7 @@ run.methods.forEach((method) => {
                     let stdout;
 
                     try {
-                        ({ stdout } = await run(method, command, [arg])); // eslint-disable-line no-await-in-loop
+                        ({ stdout } = await run(method, command, [arg]));
                     } catch (err) {
                         stdout = err.stdout || '';
                     }
