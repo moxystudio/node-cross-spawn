@@ -254,6 +254,58 @@ run.methods.forEach((method) => {
                 }
             });
 
+            it('should escape arguments for batch files whose command isn\'t written as a plain name or path', async () => {
+                // cmd.exe ignores quotes in command names, ends them at the first space, tab, `,`, `;` or `=`,
+                // and finds them with the child's PATHEXT, so it may run a batch file that isn't obvious from the command
+                const fixtures = `${__dirname}/fixtures`;
+                const pathExtWithBatch = { ...process.env, PATHEXT: '.COM;.EXE;.BAT;.CMD' };
+                const cases = [
+                    // [command, options, whether the batch file must run]
+                    ['"echo-forward.bat"', {}, true],
+                    ['"echo-forward"', {}, true],
+                    ['"echo-forward.bat', {}, true],
+                    ['echo-forward.bat"', {}, true],
+                    ['ech"o-forw"ard.bat', {}, true],
+                    ['echo-forward.bat\t', {}, false],
+                    ['echo-forward.bat foo', {}, false],
+                    ['echo-forward foo', {}, false],
+                    ['echo-forward\tfoo', {}, false],
+                    ['echo-forward,foo', {}, false],
+                    ['echo-forward;foo', {}, false],
+                    ['echo-forward=foo', {}, false],
+                    ['echo-forward', { env: pathExtWithBatch }, true],
+                ];
+                const payloads = ['"&echo injected', '" & echo injected & "'];
+                const originalPathExt = process.env.PATHEXT;
+
+                for (const [command, options, mustRun] of cases) {
+                    for (const payload of payloads) {
+                        // The PATHEXT case checks that the child's PATHEXT is used, not the parent's
+                        if (options.env) {
+                            process.env.PATHEXT = '.COM;.EXE';
+                        }
+
+                        let stdout;
+
+                        try {
+                            ({ stdout } = await run(method, command, [payload], { cwd: fixtures, ...options })); // eslint-disable-line no-await-in-loop
+                        } catch (err) {
+                            stdout = err.stdout || '';
+
+                            expect(mustRun ? `${JSON.stringify(command)} failed: ${err.message}` : '').toBe('');
+                        } finally {
+                            process.env.PATHEXT = originalPathExt;
+                        }
+
+                        expect(stdout).not.toMatch(/^injected/m);
+
+                        if (mustRun) {
+                            expect(stdout).toBe(payload);
+                        }
+                    }
+                }
+            });
+
             it('should enable command extensions and disable delayed expansion in cmd.exe', () => {
                 const parsed = spawn._parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
 

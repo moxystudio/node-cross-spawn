@@ -36,7 +36,7 @@ describe('escape', () => {
         // ^% doesn't prevent %VAR% expansion if a variable named `VAR^` exists
         expect(escape.argument('%x%')).toBe('^"%%cd:~,%x%%cd:~,%^"');
         expect(escape.argument('a,b')).toBe('^"a^,b^"');
-        expect(escape.command('C:\\foo\\%CD%')).toBe('C:\\foo\\%%cd:~,%CD%%cd:~,%');
+        expect(escape.command('C:\\foo\\%CD%')).toBe('"C:\\foo\\%%cd:~,%CD%%cd:~,%"');
     });
 
     it('should double backslashes only before a quote or at the end', () => {
@@ -56,6 +56,12 @@ describe('escape', () => {
         escape.batchArgument(arg);
 
         expect(Date.now() - start).toBeLessThan(1000);
+    });
+
+    it('should quote commands, so that cmd.exe treats them as a single name', () => {
+        expect(escape.command('npm install')).toBe('"npm install"');
+        expect(escape.command('foo\tbar,baz;qux=quux')).toBe('"foo\tbar,baz;qux=quux"');
+        expect(escape.command('a&b^c')).toBe('"a&b^c"');
     });
 
     it('should quote batch commands and neutralize %', () => {
