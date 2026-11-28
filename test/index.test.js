@@ -1,26 +1,40 @@
 'use strict';
 
+const { describe, it, before, after, afterEach, mock } = require('node:test');
+const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
-const childProcess = require('child_process');
 const pathKey = require('path-key')();
 const run = require('./util/run');
 const spawn = require('../index');
 
 const isWin = process.platform === 'win32';
 
-jest.setTimeout(10000);
+// Collects the events of a child process until it closes, then waits a bit longer to catch late events
+function waitForClose(cp) {
+    const events = { errors: [], exits: [] };
+
+    return new Promise((resolve) => {
+        cp
+        .on('error', (err) => events.errors.push(err))
+        .on('exit', (...args) => events.exits.push(args))
+        .on('close', (code, signal) => {
+            Object.assign(events, { code, signal });
+            setTimeout(() => resolve(events), 1000);
+        });
+    });
+}
 
 run.methods.forEach((method) => {
     describe(method, () => {
         const originalPathEnv = process.env[pathKey];
 
-        beforeAll(() => fs.mkdirSync(`${__dirname}/tmp`, { recursive: true }));
+        before(() => fs.mkdirSync(`${__dirname}/tmp`, { recursive: true }));
 
-        afterAll(() => fs.rmSync(`${__dirname}/tmp`, { recursive: true, force: true }));
+        after(() => fs.rmSync(`${__dirname}/tmp`, { recursive: true, force: true }));
 
         afterEach(() => {
-            jest.restoreAllMocks();
+            mock.restoreAll();
 
             process.env[pathKey] = originalPathEnv;
         });
@@ -28,13 +42,13 @@ run.methods.forEach((method) => {
         it('should expand using PATHEXT properly', async () => {
             const { stdout } = await run(method, `${__dirname}/fixtures/say-foo`);
 
-            expect(stdout.trim()).toBe('foo');
+            assert.equal(stdout.trim(), 'foo');
         });
 
         it('should support shebang in executables with `/usr/bin/env`', async () => {
             const { stdout: stdout1 } = await run(method, `${__dirname}/fixtures/shebang`);
 
-            expect(stdout1).toBe('shebang works!');
+            assert.equal(stdout1, 'shebang works!');
 
             // Test if the actual shebang file is resolved against the options.env.PATH
             const { stdout: stdout2 } = await run(method, 'shebang', {
@@ -44,26 +58,14 @@ run.methods.forEach((method) => {
                 },
             });
 
-            expect(stdout2).toBe('shebang works!');
+            assert.equal(stdout2, 'shebang works!');
 
             // Test if the actual shebang file is resolved against the process.env.PATH
             process.env[pathKey] = path.normalize(`${__dirname}/fixtures`) + path.delimiter + process.env[pathKey];
 
-            // Need to do a little hack for unix because of a Jest bug
-            // Remove this later when it's solved: https://github.com/facebook/jest/issues/5362
-            if (!isWin) {
-                const originalSpawn = childProcess.spawn;
-                const originalSpawnSync = childProcess.spawnSync;
-
-                jest.spyOn(childProcess, 'spawn').mockImplementation((command, args, options) =>
-                    originalSpawn(command, args, { ...options, env: process.env }));
-                jest.spyOn(childProcess, 'spawnSync').mockImplementation((command, args, options) =>
-                    originalSpawnSync(command, args, { ...options, env: process.env }));
-            }
-
             const { stdout: stdout3 } = await run(method, 'shebang');
 
-            expect(stdout3).toBe('shebang works!');
+            assert.equal(stdout3, 'shebang works!');
         });
 
         it('should handle commands with special shell chars', async () => {
@@ -79,7 +81,7 @@ run.methods.forEach((method) => {
 
             const { stdout } = await run(method, `${__dirname}/fixtures/()%!^&;, `);
 
-            expect(stdout.trim()).toBe('special');
+            assert.equal(stdout.trim(), 'special');
         });
 
         it('should handle empty arguments and arguments with spaces', async () => {
@@ -91,7 +93,7 @@ run.methods.forEach((method) => {
                 'André Cruz',
             ]);
 
-            expect(stdout).toBe('foo\n\nbar\nAndré Cruz');
+            assert.equal(stdout, 'foo\n\nbar\nAndré Cruz');
         });
 
         it('should handle non-string arguments', async () => {
@@ -100,7 +102,7 @@ run.methods.forEach((method) => {
                 1234,
             ]);
 
-            expect(stdout).toBe('1234');
+            assert.equal(stdout, '1234');
         });
 
         it('should handle arguments with shell special chars', async () => {
@@ -141,7 +143,7 @@ run.methods.forEach((method) => {
 
             const { stdout } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args));
 
-            expect(stdout).toBe(args.join('\n'));
+            assert.equal(stdout, args.join('\n'));
         });
 
         it('should handle arguments with sequences of backslashes', async () => {
@@ -158,7 +160,7 @@ run.methods.forEach((method) => {
 
             const { stdout } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args));
 
-            expect(stdout).toBe(args.join('\n'));
+            assert.equal(stdout, args.join('\n'));
         });
 
         if (isWin) {
@@ -171,7 +173,7 @@ run.methods.forEach((method) => {
 
                 const { stdout } = await run(method, `${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim`, [arg]);
 
-                expect(stdout).toBe(arg);
+                assert.equal(stdout, arg);
             });
 
             it('should reject arguments with line breaks when executing `node_modules/.bin/<file>.cmd`', () => {
@@ -181,8 +183,8 @@ run.methods.forEach((method) => {
 
                 const command = `${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim`;
 
-                expect(() => run(method, command, ['foo\necho injected'])).toThrow(TypeError);
-                expect(() => run(method, command, ['foo\recho injected'])).toThrow(TypeError);
+                assert.throws(() => run(method, command, ['foo\necho injected']), TypeError);
+                assert.throws(() => run(method, command, ['foo\recho injected']), TypeError);
             });
 
             it('should escape arguments when executing a batch file outside `node_modules/.bin`', async () => {
@@ -205,7 +207,7 @@ run.methods.forEach((method) => {
 
                 const { stdout } = await run(method, `${__dirname}/fixtures/echo-forward.bat`, args);
 
-                expect(stdout).toBe(args.join('\n'));
+                assert.equal(stdout, args.join('\n'));
             });
 
             it('should escape arguments when executing a batch file that reads them with "%~1"', async () => {
@@ -225,7 +227,7 @@ run.methods.forEach((method) => {
                 for (const arg of args) {
                     const { stdout } = await run(method, `${__dirname}/fixtures/echo-first-quoted.bat`, [arg]);
 
-                    expect(stdout).toBe(arg);
+                    assert.equal(stdout, arg);
                 }
             });
 
@@ -248,14 +250,14 @@ run.methods.forEach((method) => {
                         stdout = err.stdout || '';
                     }
 
-                    expect(stdout).not.toMatch(/^injected/m);
+                    assert.doesNotMatch(stdout, /^injected/m);
                 }
             });
 
             it('should enable command extensions and disable delayed expansion in cmd.exe', () => {
                 const parsed = spawn._parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
 
-                expect(parsed.args.slice(0, 5)).toEqual(['/d', '/e:on', '/v:off', '/s', '/c']);
+                assert.deepEqual(parsed.args.slice(0, 5), ['/d', '/e:on', '/v:off', '/s', '/c']);
             });
         }
 
@@ -268,35 +270,35 @@ run.methods.forEach((method) => {
                 const { stdout: stdout1 } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args), { env });
                 const { stdout: stdout2 } = await run(method, `${__dirname}/fixtures/echo-forward.bat`, args, { env });
 
-                expect(stdout1).toBe(args.join('\n'));
-                expect(stdout2).toBe(args.join('\n'));
+                assert.equal(stdout1, args.join('\n'));
+                assert.equal(stdout2, args.join('\n'));
             });
         }
 
         if (isWin && run.isForceShell(method)) {
             it('should reject arguments with line breaks when a shell is needed', () => {
-                expect(() => run(method, 'node', [`${__dirname}/fixtures/echo`, 'foo\nbar'])).toThrow(TypeError);
+                assert.throws(() => run(method, 'node', [`${__dirname}/fixtures/echo`, 'foo\nbar']), TypeError);
             });
         }
 
         it('should handle commands with names of environment variables', async () => {
             const { stdout } = await run(method, `${__dirname}/fixtures/%CD%`);
 
-            expect(stdout.trim()).toBe('special');
+            assert.equal(stdout.trim(), 'special');
         });
 
         it('should handle optional spawn optional arguments correctly', async () => {
             const { stdout: stdout1 } = await run(method, `${__dirname}/fixtures/say-foo`);
 
-            expect(stdout1.trim()).toBe('foo');
+            assert.equal(stdout1.trim(), 'foo');
 
             const { stdout: stdout2 } = await run(method, `${__dirname}/fixtures/say-foo`, { stdio: 'ignore' });
 
-            expect(stdout2).toBe(null);
+            assert.equal(stdout2, null);
 
             const { stdout: stdout3 } = await run(method, `${__dirname}/fixtures/say-foo`, null, { stdio: 'ignore' });
 
-            expect(stdout3).toBe(null);
+            assert.equal(stdout3, null);
         });
 
         it('should not mutate args nor options', async () => {
@@ -305,18 +307,12 @@ run.methods.forEach((method) => {
 
             await run(method, `${__dirname}/fixtures/say-foo`, args, options);
 
-            expect(args).toEqual([]);
-            expect(options).toEqual({});
+            assert.deepEqual(args, []);
+            assert.deepEqual(options, {});
         });
 
         it('should give correct exit code', async () => {
-            expect.assertions(1);
-
-            try {
-                await run(method, 'node', [`${__dirname}/fixtures/exit-25`]);
-            } catch (err) {
-                expect(err.exitCode).toBe(25);
-            }
+            await assert.rejects(async () => run(method, 'node', [`${__dirname}/fixtures/exit-25`]), { exitCode: 25 });
         });
 
         it('should work with a relative posix path to a command', async () => {
@@ -324,11 +320,11 @@ run.methods.forEach((method) => {
 
             const { stdout: stdout1 } = await run(method, `${relativeFixturesPath}/say-foo`);
 
-            expect(stdout1.trim()).toBe('foo');
+            assert.equal(stdout1.trim(), 'foo');
 
             const { stdout: stdout2 } = await run(method, `./${relativeFixturesPath}/say-foo`);
 
-            expect(stdout2.trim()).toBe('foo');
+            assert.equal(stdout2.trim(), 'foo');
 
             if (!isWin) {
                 return;
@@ -336,7 +332,7 @@ run.methods.forEach((method) => {
 
             const { stdout: stdout3 } = await run(method, `./${relativeFixturesPath}/say-foo.bat`);
 
-            expect(stdout3.trim()).toBe('foo');
+            assert.equal(stdout3.trim(), 'foo');
         });
 
         it('should work with a relative posix path to a command with a custom `cwd`', async () => {
@@ -344,11 +340,11 @@ run.methods.forEach((method) => {
 
             const { stdout: stdout1 } = await run(method, 'fixtures/say-foo', { cwd: relativeTestPath });
 
-            expect(stdout1.trim()).toBe('foo');
+            assert.equal(stdout1.trim(), 'foo');
 
             const { stdout: stdout2 } = await run(method, './fixtures/say-foo', { cwd: `./${relativeTestPath}` });
 
-            expect(stdout2.trim()).toBe('foo');
+            assert.equal(stdout2.trim(), 'foo');
 
             if (!isWin) {
                 return;
@@ -356,179 +352,102 @@ run.methods.forEach((method) => {
 
             const { stdout: stdout3 } = await run(method, './fixtures/say-foo.bat', { cwd: `./${relativeTestPath}` });
 
-            expect(stdout3.trim()).toBe('foo');
+            assert.equal(stdout3.trim(), 'foo');
         });
 
         {
             const assertError = (err) => {
                 const syscall = run.isMethodSync(method) ? 'spawnSync' : 'spawn';
 
-                expect(err.message).toMatch(syscall);
-                expect(err.message).toMatch('ENOENT');
-                expect(err.message).not.toMatch('undefined');
-                expect(err.code).toBe('ENOENT');
-                expect(err.syscall).toMatch(syscall);
-                expect(err.syscall).not.toMatch('undefined');
-                expect(err.path).toMatch('somecommandthatwillneverexist');
-                expect(err.spawnargs).toEqual(['foo']);
+                assert.ok(err.message.includes(syscall));
+                assert.ok(err.message.includes('ENOENT'));
+                assert.ok(!err.message.includes('undefined'));
+                assert.equal(err.code, 'ENOENT');
+                assert.ok(err.syscall.includes(syscall));
+                assert.ok(!err.syscall.includes('undefined'));
+                assert.ok(err.path.includes('somecommandthatwillneverexist'));
+                assert.deepEqual(err.spawnargs, ['foo']);
+
+                return true;
             };
 
             if (run.isMethodSync(method)) {
                 it('should fail with ENOENT if the command does not exist', () => {
-                    expect.assertions(8);
-
-                    try {
-                        run(method, 'somecommandthatwillneverexist', ['foo']);
-                    } catch (err) {
-                        assertError(err);
-                    }
+                    assert.throws(() => run(method, 'somecommandthatwillneverexist', ['foo']), assertError);
                 });
             } else {
                 it('should emit `error` and `close` if command does not exist', async () => {
-                    expect.assertions(10);
+                    const promise = run(method, 'somecommandthatwillneverexist', ['foo']);
 
-                    await new Promise((resolve, reject) => {
-                        const promise = run(method, 'somecommandthatwillneverexist', ['foo']);
-                        const { cp } = promise;
+                    promise.catch(() => {});
 
-                        promise.catch(() => {});
+                    const { errors, exits, code, signal } = await waitForClose(promise.cp);
 
-                        let timeout;
-
-                        cp
-                        .on('error', assertError)
-                        .on('exit', () => {
-                            cp.removeAllListeners();
-                            clearTimeout(timeout);
-                            reject(new Error('Should not emit exit'));
-                        })
-                        .on('close', (code, signal) => {
-                            expect(code).not.toBe(0);
-                            expect(signal).toBe(null);
-
-                            timeout = setTimeout(resolve, 1000);
-                        });
-                    });
+                    assert.equal(errors.length, 1);
+                    assertError(errors[0]);
+                    assert.deepEqual(exits, [], 'Should not emit exit');
+                    assert.notEqual(code, 0);
+                    assert.equal(signal, null);
                 });
             }
         }
 
         if (run.isMethodSync(method)) {
             it('should NOT fail with ENOENT if the command actual exists but exited with 1', () => {
-                expect.assertions(1);
-
-                try {
-                    run(method, `${__dirname}/fixtures/exit-1`);
-                } catch (err) {
-                    expect(err.code).not.toBe('ENOENT');
-                }
+                assert.throws(() => run(method, `${__dirname}/fixtures/exit-1`), (err) => err.code !== 'ENOENT');
             });
         } else {
             it('should NOT emit `error` if the command actual exists but exited with 1', async () => {
-                await new Promise((resolve, reject) => {
-                    const promise = run(method, `${__dirname}/fixtures/exit-1`);
-                    const { cp } = promise;
+                const promise = run(method, `${__dirname}/fixtures/exit-1`);
 
-                    promise.catch(() => {});
+                promise.catch(() => {});
 
-                    const onExit = jest.fn(() => {});
-                    let timeout;
+                const { errors, exits, code, signal } = await waitForClose(promise.cp);
 
-                    cp
-                    .on('error', () => {
-                        cp.removeAllListeners();
-                        clearTimeout(timeout);
-                        reject(new Error('Should not emit error'));
-                    })
-                    .on('exit', onExit)
-                    .on('close', (code, signal) => {
-                        expect(code).toBe(1);
-                        expect(signal).toBe(null);
-                        expect(onExit).toHaveBeenCalledTimes(1);
-                        expect(onExit).toHaveBeenCalledWith(1, null);
-
-                        timeout = setTimeout(resolve, 1000);
-                    });
-                });
+                assert.deepEqual(errors, [], 'Should not emit error');
+                assert.equal(code, 1);
+                assert.equal(signal, null);
+                assert.deepEqual(exits, [[1, null]]);
             });
         }
 
         if (run.isMethodSync(method)) {
             it('should NOT fail with ENOENT if shebang command does not exist', () => {
-                expect.assertions(1);
-
-                try {
-                    run(method, `${__dirname}/fixtures/shebang-enoent`);
-                } catch (err) {
-                    expect(err.code).not.toBe('ENOENT');
-                }
+                assert.throws(() => run(method, `${__dirname}/fixtures/shebang-enoent`), (err) => err.code !== 'ENOENT');
             });
         } else {
             it('should NOT emit `error` if shebang command does not exist', async () => {
-                await new Promise((resolve, reject) => {
-                    const promise = run(method, `${__dirname}/fixtures/shebang-enoent`);
-                    const { cp } = promise;
+                const promise = run(method, `${__dirname}/fixtures/shebang-enoent`);
 
-                    promise.catch(() => {});
+                promise.catch(() => {});
 
-                    const onExit = jest.fn(() => {});
-                    let timeout;
+                const { errors, exits, code, signal } = await waitForClose(promise.cp);
 
-                    cp
-                    .on('error', () => {
-                        cp.removeAllListeners();
-                        clearTimeout(timeout);
-                        reject(new Error('Should not emit error'));
-                    })
-                    .on('exit', onExit)
-                    .on('close', (code, signal) => {
-                        expect(code).not.toBe(0);
-                        expect(signal).toBe(null);
-                        expect(onExit).toHaveBeenCalledTimes(1);
-                        expect(onExit).not.toHaveBeenCalledWith(0, null);
-
-                        timeout = setTimeout(resolve, 1000);
-                    });
-                });
+                assert.deepEqual(errors, [], 'Should not emit error');
+                assert.notEqual(code, 0);
+                assert.equal(signal, null);
+                assert.equal(exits.length, 1);
+                assert.notDeepEqual(exits[0], [0, null]);
             });
         }
 
         if (run.isMethodSync(method)) {
             it('should fail with ENOENT a non-existing `cwd` was specified', () => {
-                expect.assertions(1);
-
-                try {
-                    run(method, 'fixtures/say-foo', { cwd: 'somedirthatwillneverexist' });
-                } catch (err) {
-                    expect(err.code).toBe('ENOENT');
-                }
+                assert.throws(() => run(method, 'fixtures/say-foo', { cwd: 'somedirthatwillneverexist' }), { code: 'ENOENT' });
             });
         } else {
             it('should emit `error` and `close` if a non-existing `cwd` was specified', async () => {
-                expect.assertions(3);
+                const promise = run(method, 'somecommandthatwillneverexist', ['foo']);
 
-                await new Promise((resolve, reject) => {
-                    const promise = run(method, 'somecommandthatwillneverexist', ['foo']);
-                    const { cp } = promise;
+                promise.catch(() => {});
 
-                    promise.catch(() => {});
+                const { errors, exits, code, signal } = await waitForClose(promise.cp);
 
-                    let timeout;
-
-                    cp
-                    .on('error', (err) => expect(err.code).toBe('ENOENT'))
-                    .on('exit', () => {
-                        cp.removeAllListeners();
-                        clearTimeout(timeout);
-                        reject(new Error('Should not emit exit'));
-                    })
-                    .on('close', (code, signal) => {
-                        expect(code).not.toBe(0);
-                        expect(signal).toBe(null);
-
-                        timeout = setTimeout(resolve, 1000);
-                    });
-                });
+                assert.equal(errors.length, 1);
+                assert.equal(errors[0].code, 'ENOENT');
+                assert.deepEqual(exits, [], 'Should not emit exit');
+                assert.notEqual(code, 0);
+                assert.equal(signal, null);
             });
         }
 
@@ -536,13 +455,13 @@ run.methods.forEach((method) => {
             it('should use nodejs\' spawn when options.shell is specified (windows)', async () => {
                 const { stdout } = await run(method, 'echo', ['%RANDOM%'], { shell: true });
 
-                expect(stdout.trim()).toMatch(/\d+/);
+                assert.match(stdout.trim(), /\d+/);
             });
         } else {
             it('should use nodejs\' spawn when options.shell is specified (linux)', async () => {
                 const { stdout } = await run(method, 'echo', ['hello &&', 'echo there'], { shell: true });
 
-                expect(stdout.trim()).toEqual('hello\nthere');
+                assert.deepEqual(stdout.trim(), 'hello\nthere');
             });
         }
 
@@ -550,7 +469,7 @@ run.methods.forEach((method) => {
             it('should NOT spawn a shell for a .exe', async () => {
                 const { stdout } = await run(method, `${__dirname}/fixtures/win-ppid.js`);
 
-                expect(Number(stdout.trim())).toBe(process.pid);
+                assert.equal(Number(stdout.trim()), process.pid);
             });
         }
 
@@ -567,13 +486,13 @@ run.methods.forEach((method) => {
 
                 const { stdout } = await run(method, 'whoami', { env });
 
-                expect(stdout.trim()).toBe('you sure are someone');
+                assert.equal(stdout.trim(), 'you sure are someone');
             });
         }
     });
 });
 
-if (isWin && parseInt(process.versions.node, 10) >= 12) {
+if (isWin) {
     const Worker = require('worker_threads').Worker;
 
     it('should resolve relative shebangs from worker threads with a custom cwd', () => {
@@ -601,9 +520,9 @@ if (isWin && parseInt(process.versions.node, 10) >= 12) {
             worker.once('message', resolve);
             worker.once('error', reject);
         }).then((result) => {
-            expect(result.error).toBe(null);
-            expect(result.status).toBe(0);
-            expect(result.stdout).toBe('shebang works!');
+            assert.equal(result.error, null);
+            assert.equal(result.status, 0);
+            assert.equal(result.stdout, 'shebang works!');
         });
     });
 }

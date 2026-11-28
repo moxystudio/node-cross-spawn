@@ -22,6 +22,7 @@ jobs:
 
     unit:
         runs-on: ${{ matrix.os }}
+        timeout-minutes: 15
 
         strategy:
             fail-fast: false
