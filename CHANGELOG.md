@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [7.1.0](https://github.com/moxystudio/node-cross-spawn/compare/v7.0.6...v7.1.0) (2026-11-28)
+
+
+### Bug Fixes
+
+* close the file descriptor when reading a shebang fails ([9924b88](https://github.com/moxystudio/node-cross-spawn/commit/9924b880434f771b2bfdb341cb567ea0d2acbe9e))
+* escape commands and arguments safely when running them through cmd.exe ([244ffea](https://github.com/moxystudio/node-cross-spawn/commit/244ffeaa8473de0080c93ebbf779bb953b94114b))
+
 ### [7.0.6](https://github.com/moxystudio/node-cross-spawn/compare/v7.0.5...v7.0.6) (2024-11-18)
 
 
