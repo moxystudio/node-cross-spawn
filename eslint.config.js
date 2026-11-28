@@ -2,7 +2,6 @@
 
 const js = require('@eslint/js');
 const globals = require('globals');
-const jest = require('eslint-plugin-jest');
 
 const styleRules = {
     strict: ['error', 'global'],
@@ -51,15 +50,5 @@ module.exports = [
             globals: globals.node,
         },
         rules: styleRules,
-    },
-    {
-        files: ['test/**/*.test.js', 'lib/**/*.test.js'],
-        ...jest.configs['flat/recommended'],
-        rules: {
-            ...jest.configs['flat/recommended'].rules,
-            // The suite is parameterized by method name and asserts rejections via try/catch + expect.assertions()
-            'jest/valid-title': 'off',
-            'jest/no-conditional-expect': 'off',
-        },
     },
 ];

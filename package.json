@@ -26,18 +26,11 @@
   ],
   "scripts": {
     "lint": "eslint .",
-    "test": "jest --env node --coverage",
+    "test": "node --test --experimental-test-coverage --test-coverage-include=index.js --test-coverage-include=\"lib/**/*.js\" --test-coverage-exclude=\"lib/**/*.test.js\" \"test/*.test.js\" \"lib/**/*.test.js\"",
     "prerelease": "npm t && npm run lint",
     "release": "standard-version",
     "postrelease": "git push --follow-tags origin HEAD && npm publish",
     "prepare": "husky"
-  },
-  "jest": {
-    "collectCoverageFrom": [
-      "index.js",
-      "lib/**/*.js",
-      "!lib/**/*.test.js"
-    ]
   },
   "lint-staged": {
     "*.js": "eslint --fix"
@@ -57,10 +50,8 @@
     "@commitlint/config-conventional": "^20.5.3",
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
-    "eslint-plugin-jest": "^28.14.0",
     "globals": "^16.5.0",
     "husky": "^9.1.7",
-    "jest": "^30.5.2",
     "lint-staged": "^15.5.2",
     "standard-version": "^9.5.0"
   },
