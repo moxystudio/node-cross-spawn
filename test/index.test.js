@@ -502,13 +502,16 @@ run.methods.forEach((method) => {
 });
 
 if (isWin) {
-    const Worker = require('worker_threads').Worker;
+    const { Worker } = require('worker_threads');
+    const { pathToFileURL } = require('url');
 
-    it('should resolve relative shebangs from worker threads with a custom cwd', () => {
+    // Spawns the command from a worker thread, which can't change the process cwd
+    const spawnFromWorker = (command, cwd) => {
         const workerCode = [
             'const { parentPort, workerData } = require("worker_threads");',
             'const spawn = require(workerData.modulePath);',
-            'const result = spawn.sync(workerData.command, [], { cwd: workerData.cwd });',
+            'const cwd = workerData.isUrl ? new URL(workerData.cwd) : workerData.cwd;',
+            'const result = spawn.sync(workerData.command, [], { cwd });',
             'parentPort.postMessage({',
             '    status: result.status,',
             '    error: result.error && result.error.code,',
@@ -520,15 +523,31 @@ if (isWin) {
             eval: true,
             workerData: {
                 modulePath: path.resolve(__dirname, '..'),
-                command: './fixtures/shebang',
-                cwd: __dirname,
+                command,
+                cwd: cwd instanceof URL ? cwd.href : cwd,
+                isUrl: cwd instanceof URL,
             },
         });
 
         return new Promise((resolve, reject) => {
             worker.once('message', resolve);
             worker.once('error', reject);
-        }).then((result) => {
+            worker.once('exit', (code) => reject(new Error(`Worker exited with code ${code} without a result`)));
+        });
+    };
+
+    describe('worker threads', () => {
+        it('should resolve relative shebangs with a custom cwd', async () => {
+            const result = await spawnFromWorker('./fixtures/shebang', __dirname);
+
+            assert.equal(result.error, null);
+            assert.equal(result.status, 0);
+            assert.equal(result.stdout, 'shebang works!');
+        });
+
+        it('should resolve relative shebangs with a `file:` URL as custom cwd', async () => {
+            const result = await spawnFromWorker('./fixtures/shebang', pathToFileURL(`${__dirname}/`));
+
             assert.equal(result.error, null);
             assert.equal(result.status, 0);
             assert.equal(result.stdout, 'shebang works!');
