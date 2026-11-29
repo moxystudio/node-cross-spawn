@@ -1,7 +1,7 @@
 'use strict';
 
 const cp = require('child_process');
-const parse = require('./lib/parse');
+const parse = require('./parse');
 
 function spawn(command, args, options) {
     // Parse the arguments

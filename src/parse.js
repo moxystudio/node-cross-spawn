@@ -70,7 +70,7 @@ function parseNonShell(parsed) {
         parsed.args.forEach((arg) => validate.assertValidArgument(arg));
 
         // Escape command & arguments
-        // Batch files need a different escaping strategy, see `lib/util/escape.js` for more information
+        // Batch files need a different escaping strategy, see `src/util/escape.js` for more information
         if (isBatchFile(parsed.executableFile)) {
             // Run the batch file by its resolved path, so that cmd.exe runs exactly the file that was detected
             parsed.command = escape.command(parsed.executableFile);

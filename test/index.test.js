@@ -8,8 +8,8 @@ const childProcess = require('child_process');
 const util = require('util');
 const pathKey = require('path-key').default();
 const run = require('./util/run');
-const spawn = require('../index');
-const parse = require('../lib/parse');
+const spawn = require('../src/index');
+const parse = require('../src/parse');
 
 const isWin = process.platform === 'win32';
 

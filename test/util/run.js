@@ -1,6 +1,6 @@
 'use strict';
 
-const spawn = require('../../index');
+const spawn = require('../../src/index');
 
 function isForceShell(method) {
     return /-force-shell$/.test(method);
