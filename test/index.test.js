@@ -306,6 +306,16 @@ run.methods.forEach((method) => {
                 }
             });
 
+            it('should let batch files found in PATH know their own directory', async () => {
+                // cmd.exe sets %~dp0 to the current directory if a batch file is run with a quoted name found in PATH
+                const dir = path.join(__dirname, 'fixtures', 'own-dir');
+                const env = { ...process.env, [pathKey]: `${dir}${path.delimiter}${process.env[pathKey]}` };
+
+                const { stdout } = await run(method, 'print-own-dir', { cwd: path.join(__dirname, 'fixtures'), env });
+
+                expect(stdout.trim().toLowerCase()).toBe(`${dir}${path.sep}`.toLowerCase());
+            });
+
             it('should enable command extensions and disable delayed expansion in cmd.exe', () => {
                 const parsed = spawn._parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
 
