@@ -112,7 +112,7 @@ npm test
 npm run typecheck
 
 # During development, in watch mode
-node --disable-warning=DEP0190 --test --watch "test/*.test.js" "src/**/*.test.js"
+node --test --watch "test/*.test.js" "src/**/*.test.js"
 ```
 
 
