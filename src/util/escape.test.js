@@ -1,8 +1,6 @@
-'use strict';
-
-const { describe, it } = require('node:test');
-const assert = require('node:assert/strict');
-const escape = require('./escape');
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import * as escape from './escape.js';
 
 describe('escape', () => {
     it('should quote batch arguments, doubling quotes and neutralizing %', () => {

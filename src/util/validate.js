@@ -1,5 +1,3 @@
-'use strict';
-
 // cmd.exe treats CR and LF as command separators and there's no way to escape them
 // Allowing them would enable command injection, so we reject them instead
 const lineBreakRegExp = /[\r\n]/;
@@ -51,5 +49,4 @@ function assertValidArgument(arg) {
     }
 }
 
-module.exports.assertValidCommand = assertValidCommand;
-module.exports.assertValidArgument = assertValidArgument;
+export { assertValidCommand, assertValidArgument };

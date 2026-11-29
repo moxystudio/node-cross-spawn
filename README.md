@@ -36,13 +36,19 @@ Exactly the same way as node's [`spawn`](https://nodejs.org/api/child_process.ht
 
 
 ```js
-const spawn = require('cross-spawn');
+import { spawn, spawnSync } from 'cross-spawn';
 
 // Spawn NPM asynchronously
 const child = spawn('npm', ['list', '-g', '-depth', '0'], { stdio: 'inherit' });
 
 // Spawn NPM synchronously
-const result = spawn.sync('npm', ['list', '-g', '-depth', '0'], { stdio: 'inherit' });
+const result = spawnSync('npm', ['list', '-g', '-depth', '0'], { stdio: 'inherit' });
+```
+
+`cross-spawn` is an ES module, which CommonJS code can load with `require()` too:
+
+```js
+const { spawn, spawnSync } = require('cross-spawn');
 ```
 
 

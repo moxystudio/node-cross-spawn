@@ -1,8 +1,6 @@
-'use strict';
-
-const { describe, it } = require('node:test');
-const assert = require('node:assert/strict');
-const validate = require('./validate');
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import * as validate from './validate.js';
 
 const invalidValueError = { name: 'TypeError', code: 'ERR_INVALID_ARG_VALUE' };
 

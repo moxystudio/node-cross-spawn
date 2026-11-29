@@ -1,17 +1,18 @@
-'use strict';
-
-const { describe, it, before, after, afterEach, mock } = require('node:test');
-const assert = require('node:assert/strict');
-const path = require('path');
-const fs = require('fs');
-const childProcess = require('child_process');
-const util = require('util');
-const pathKey = require('path-key').default();
-const run = require('./util/run');
-const spawn = require('../src/index');
-const parse = require('../src/parse');
+import { describe, it, before, after, afterEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'path';
+import fs from 'fs';
+import childProcess from 'child_process';
+import util from 'util';
+import { pathToFileURL } from 'url';
+import { Worker } from 'worker_threads';
+import getPathKey from 'path-key';
+import { run, methods, isMethodSync, isForceShell } from './util/run.js';
+import { spawnSync } from '../src/index.js';
+import { parse } from '../src/parse.js';
 
 const isWin = process.platform === 'win32';
+const pathKey = getPathKey();
 
 // Collects the events of a child process until it closes, then waits a bit longer to catch late events
 function waitForClose(cp) {
@@ -28,21 +29,51 @@ function waitForClose(cp) {
     });
 }
 
-it('should load without printing warnings', () => {
-    // Some dependencies are ES modules, and require() of an ES module prints an ExperimentalWarning on some Node.js versions
-    const { status, stderr } = childProcess.spawnSync(process.execPath, ['-e', `require(${JSON.stringify(path.resolve(__dirname, '..'))})`]);
+describe('package', () => {
+    // Runs code that loads the package by its name, from its own directory
+    const runNode = (...args) => childProcess.spawnSync(process.execPath, args, {
+        cwd: path.resolve(import.meta.dirname, '..'),
+        encoding: 'utf8',
+    });
 
-    assert.equal(status, 0);
-    assert.equal(stderr.toString(), '');
+    it('should be importable from ES modules', () => {
+        const code = 'import { spawn, spawnSync } from "cross-spawn"; console.log(typeof spawn, typeof spawnSync);';
+        const { status, stdout, stderr } = runNode('--input-type=module', '-e', code);
+
+        assert.equal(stderr, '');
+        assert.equal(status, 0);
+        assert.equal(stdout.trim(), 'function function');
+    });
+
+    it('should be requirable from CommonJS without printing warnings', () => {
+        // require() of an ES module prints an ExperimentalWarning on some Node.js versions
+        const code = 'const { spawn, spawnSync } = require("cross-spawn"); console.log(typeof spawn, typeof spawnSync);';
+        const { status, stdout, stderr } = runNode('--input-type=commonjs', '-e', code);
+
+        assert.equal(stderr, '');
+        assert.equal(status, 0);
+        assert.equal(stdout.trim(), 'function function');
+    });
+
+    it('should only export the entry point and package.json', () => {
+        const { status: status1 } = runNode('--input-type=commonjs', '-e', 'require("cross-spawn/package.json");');
+
+        assert.equal(status1, 0);
+
+        const { status: status2, stderr } = runNode('--input-type=commonjs', '-e', 'require("cross-spawn/src/parse.js");');
+
+        assert.notEqual(status2, 0);
+        assert.match(stderr, /ERR_PACKAGE_PATH_NOT_EXPORTED/);
+    });
 });
 
-run.methods.forEach((method) => {
+methods.forEach((method) => {
     describe(method, () => {
         const originalPathEnv = process.env[pathKey];
 
-        before(() => fs.mkdirSync(`${__dirname}/tmp`, { recursive: true }));
+        before(() => fs.mkdirSync(`${import.meta.dirname}/tmp`, { recursive: true }));
 
-        after(() => fs.rmSync(`${__dirname}/tmp`, { recursive: true, force: true }));
+        after(() => fs.rmSync(`${import.meta.dirname}/tmp`, { recursive: true, force: true }));
 
         afterEach(() => {
             mock.restoreAll();
@@ -51,13 +82,13 @@ run.methods.forEach((method) => {
         });
 
         it('should expand using PATHEXT properly', async () => {
-            const { stdout } = await run(method, `${__dirname}/fixtures/say-foo`);
+            const { stdout } = await run(method, `${import.meta.dirname}/fixtures/say-foo`);
 
             assert.equal(stdout.trim(), 'foo');
         });
 
         it('should support shebang in executables with `/usr/bin/env`', async () => {
-            const { stdout: stdout1 } = await run(method, `${__dirname}/fixtures/shebang`);
+            const { stdout: stdout1 } = await run(method, `${import.meta.dirname}/fixtures/shebang`);
 
             assert.equal(stdout1, 'shebang works!');
 
@@ -65,14 +96,14 @@ run.methods.forEach((method) => {
             const { stdout: stdout2 } = await run(method, 'shebang', {
                 env: {
                     ...process.env,
-                    [pathKey]: path.normalize(`${__dirname}/fixtures`) + path.delimiter + process.env[pathKey],
+                    [pathKey]: path.normalize(`${import.meta.dirname}/fixtures`) + path.delimiter + process.env[pathKey],
                 },
             });
 
             assert.equal(stdout2, 'shebang works!');
 
             // Test if the actual shebang file is resolved against the process.env.PATH
-            process.env[pathKey] = path.normalize(`${__dirname}/fixtures`) + path.delimiter + process.env[pathKey];
+            process.env[pathKey] = path.normalize(`${import.meta.dirname}/fixtures`) + path.delimiter + process.env[pathKey];
 
             const { stdout: stdout3 } = await run(method, 'shebang');
 
@@ -81,30 +112,30 @@ run.methods.forEach((method) => {
 
         it('should handle commands with special shell chars', async () => {
             fs.writeFileSync(
-                `${__dirname}/fixtures/()%!^&;, `,
-                fs.readFileSync(`${__dirname}/fixtures/pre_()%!^&;, .sh`),
+                `${import.meta.dirname}/fixtures/()%!^&;, `,
+                fs.readFileSync(`${import.meta.dirname}/fixtures/pre_()%!^&;, .sh`),
                 { mode: 0o0777 }
             );
             fs.writeFileSync(
-                `${__dirname}/fixtures/()%!^&;, .bat`,
-                fs.readFileSync(`${__dirname}/fixtures/pre_()%!^&;, .bat`)
+                `${import.meta.dirname}/fixtures/()%!^&;, .bat`,
+                fs.readFileSync(`${import.meta.dirname}/fixtures/pre_()%!^&;, .bat`)
             );
 
             // On Windows, the command resolves to a batch file, whose path can't contain ^ or %
             if (isWin) {
-                assert.throws(() => run(method, `${__dirname}/fixtures/()%!^&;, `), TypeError);
+                assert.throws(() => run(method, `${import.meta.dirname}/fixtures/()%!^&;, `), TypeError);
 
                 return;
             }
 
-            const { stdout } = await run(method, `${__dirname}/fixtures/()%!^&;, `);
+            const { stdout } = await run(method, `${import.meta.dirname}/fixtures/()%!^&;, `);
 
             assert.equal(stdout.trim(), 'special');
         });
 
         it('should handle empty arguments and arguments with spaces', async () => {
             const { stdout } = await run(method, 'node', [
-                `${__dirname}/fixtures/echo`,
+                `${import.meta.dirname}/fixtures/echo`,
                 'foo',
                 '',
                 'bar',
@@ -116,7 +147,7 @@ run.methods.forEach((method) => {
 
         it('should handle non-string arguments', async () => {
             const { stdout } = await run(method, 'node', [
-                `${__dirname}/fixtures/echo`,
+                `${import.meta.dirname}/fixtures/echo`,
                 1234,
             ]);
 
@@ -159,7 +190,7 @@ run.methods.forEach((method) => {
                 '"(foo|bar>baz|foz)"',
             ];
 
-            const { stdout } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args));
+            const { stdout } = await run(method, 'node', [`${import.meta.dirname}/fixtures/echo`].concat(args));
 
             assert.equal(stdout, args.join('\n'));
         });
@@ -176,30 +207,30 @@ run.methods.forEach((method) => {
                 '\\\\server\\share\\',
             ];
 
-            const { stdout } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args));
+            const { stdout } = await run(method, 'node', [`${import.meta.dirname}/fixtures/echo`].concat(args));
 
             assert.equal(stdout, args.join('\n'));
         });
 
         if (isWin) {
             it('should double escape when executing `node_modules/.bin/<file>.cmd`', async () => {
-                fs.mkdirSync(`${__dirname}/fixtures/node_modules/.bin`, { recursive: true });
-                fs.writeFileSync(`${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim.cmd`,
-                    fs.readFileSync(`${__dirname}/fixtures/echo-cmd-shim.cmd`));
+                fs.mkdirSync(`${import.meta.dirname}/fixtures/node_modules/.bin`, { recursive: true });
+                fs.writeFileSync(`${import.meta.dirname}/fixtures/node_modules/.bin/echo-cmd-shim.cmd`,
+                    fs.readFileSync(`${import.meta.dirname}/fixtures/echo-cmd-shim.cmd`));
 
                 const arg = '"(foo|bar>baz|foz)"';
 
-                const { stdout } = await run(method, `${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim`, [arg]);
+                const { stdout } = await run(method, `${import.meta.dirname}/fixtures/node_modules/.bin/echo-cmd-shim`, [arg]);
 
                 assert.equal(stdout, arg);
             });
 
             it('should reject arguments with line breaks when executing `node_modules/.bin/<file>.cmd`', () => {
-                fs.mkdirSync(`${__dirname}/fixtures/node_modules/.bin`, { recursive: true });
-                fs.writeFileSync(`${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim.cmd`,
-                    fs.readFileSync(`${__dirname}/fixtures/echo-cmd-shim.cmd`));
+                fs.mkdirSync(`${import.meta.dirname}/fixtures/node_modules/.bin`, { recursive: true });
+                fs.writeFileSync(`${import.meta.dirname}/fixtures/node_modules/.bin/echo-cmd-shim.cmd`,
+                    fs.readFileSync(`${import.meta.dirname}/fixtures/echo-cmd-shim.cmd`));
 
-                const command = `${__dirname}/fixtures/node_modules/.bin/echo-cmd-shim`;
+                const command = `${import.meta.dirname}/fixtures/node_modules/.bin/echo-cmd-shim`;
 
                 assert.throws(() => run(method, command, ['foo\necho injected']), TypeError);
                 assert.throws(() => run(method, command, ['foo\recho injected']), TypeError);
@@ -223,7 +254,7 @@ run.methods.forEach((method) => {
                     '"(foo|bar>baz|foz)"',
                 ];
 
-                const { stdout } = await run(method, `${__dirname}/fixtures/echo-forward.bat`, args);
+                const { stdout } = await run(method, `${import.meta.dirname}/fixtures/echo-forward.bat`, args);
 
                 assert.equal(stdout, args.join('\n'));
             });
@@ -243,7 +274,7 @@ run.methods.forEach((method) => {
                 ];
 
                 for (const arg of args) {
-                    const { stdout } = await run(method, `${__dirname}/fixtures/echo-first-quoted.bat`, [arg]);
+                    const { stdout } = await run(method, `${import.meta.dirname}/fixtures/echo-first-quoted.bat`, [arg]);
 
                     assert.equal(stdout, arg);
                 }
@@ -252,11 +283,11 @@ run.methods.forEach((method) => {
             it('should reject commands ending with a dot or whitespace', () => {
                 // Windows strips trailing dots and spaces from file names, so cmd.exe would still run the batch file
                 const commands = [
-                    `${__dirname}/fixtures/echo-forward.bat `,
-                    `${__dirname}/fixtures/echo-forward.bat.`,
-                    `${__dirname}/fixtures/echo-forward `,
-                    `${__dirname}/fixtures/echo-forward. `,
-                    `${__dirname}/fixtures/echo-forward.bat\t`,
+                    `${import.meta.dirname}/fixtures/echo-forward.bat `,
+                    `${import.meta.dirname}/fixtures/echo-forward.bat.`,
+                    `${import.meta.dirname}/fixtures/echo-forward `,
+                    `${import.meta.dirname}/fixtures/echo-forward. `,
+                    `${import.meta.dirname}/fixtures/echo-forward.bat\t`,
                 ];
 
                 for (const command of commands) {
@@ -266,7 +297,7 @@ run.methods.forEach((method) => {
 
             it('should reject batch files whose resolved path contains ^ or %', async () => {
                 // The batch file sees its resolved path, e.g. in `%~dp0`, even if the command is just a name
-                const dirs = ['a^b', '100%', 'safe'].map((name) => path.join(__dirname, 'tmp', name));
+                const dirs = ['a^b', '100%', 'safe'].map((name) => path.join(import.meta.dirname, 'tmp', name));
 
                 for (const dir of dirs) {
                     fs.mkdirSync(dir, { recursive: true });
@@ -288,10 +319,10 @@ run.methods.forEach((method) => {
             it('should let batch files found in PATH know their own directory', async () => {
                 // cmd.exe sets %~dp0 to the current directory if a batch file is run with a quoted name found in PATH,
                 // which breaks batch files that use it to find their own files, e.g. Gradle's, see #203
-                const dir = path.join(__dirname, 'fixtures', 'own-dir');
+                const dir = path.join(import.meta.dirname, 'fixtures', 'own-dir');
                 const env = { ...process.env, [pathKey]: `${dir}${path.delimiter}${process.env[pathKey]}` };
 
-                const { stdout } = await run(method, 'print-own-dir', { cwd: path.join(__dirname, 'fixtures'), env });
+                const { stdout } = await run(method, 'print-own-dir', { cwd: path.join(import.meta.dirname, 'fixtures'), env });
 
                 assert.equal(stdout.trim().toLowerCase(), `${dir}${path.sep}`.toLowerCase());
             });
@@ -308,14 +339,14 @@ run.methods.forEach((method) => {
                 ];
 
                 for (const command of commands) {
-                    assert.throws(() => run(method, command, ['foo'], { cwd: `${__dirname}/fixtures` }), TypeError);
+                    assert.throws(() => run(method, command, ['foo'], { cwd: `${import.meta.dirname}/fixtures` }), TypeError);
                 }
             });
 
             it('should escape arguments for batch files whose command isn\'t written as a plain name or path', async () => {
                 // cmd.exe ends command names at the first space, tab, `,`, `;` or `=`, and finds them with the
                 // child's PATHEXT, so it may run a batch file that isn't obvious from the command
-                const fixtures = `${__dirname}/fixtures`;
+                const fixtures = `${import.meta.dirname}/fixtures`;
                 const pathExtWithBatch = { ...process.env, PATHEXT: '.COM;.EXE;.BAT;.CMD' };
                 const cases = [
                     // [command, options, whether the batch file must run]
@@ -359,14 +390,14 @@ run.methods.forEach((method) => {
             });
 
             it('should turn echo off, enable command extensions and disable delayed expansion in cmd.exe', () => {
-                const parsed = parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
+                const parsed = parse(`${import.meta.dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
 
                 assert.deepEqual(parsed.args.slice(0, 6), ['/d', '/q', '/e:on', '/v:off', '/s', '/c']);
             });
 
             it('should not print the commands of batch files without `@echo off`', async () => {
                 // See https://github.com/moxystudio/node-cross-spawn/issues/135
-                const { stdout } = await run(method, `${__dirname}/fixtures/say-hello-echo-on.bat`);
+                const { stdout } = await run(method, `${import.meta.dirname}/fixtures/say-hello-echo-on.bat`);
 
                 assert.equal(stdout.trim(), 'hello');
             });
@@ -378,43 +409,43 @@ run.methods.forEach((method) => {
                 const env = { ...process.env, 'CROSS_SPAWN_TEST^': '"&echo injected', CROSS_SPAWN_TEST: 'expanded' };
                 const args = ['%CROSS_SPAWN_TEST%', '"%CROSS_SPAWN_TEST%"'];
 
-                const { stdout: stdout1 } = await run(method, 'node', [`${__dirname}/fixtures/echo`].concat(args), { env });
-                const { stdout: stdout2 } = await run(method, `${__dirname}/fixtures/echo-forward.bat`, args, { env });
+                const { stdout: stdout1 } = await run(method, 'node', [`${import.meta.dirname}/fixtures/echo`].concat(args), { env });
+                const { stdout: stdout2 } = await run(method, `${import.meta.dirname}/fixtures/echo-forward.bat`, args, { env });
 
                 assert.equal(stdout1, args.join('\n'));
                 assert.equal(stdout2, args.join('\n'));
             });
         }
 
-        if (isWin && run.isForceShell(method)) {
+        if (isWin && isForceShell(method)) {
             it('should reject arguments with line breaks when a shell is needed', () => {
-                assert.throws(() => run(method, 'node', [`${__dirname}/fixtures/echo`, 'foo\nbar']), TypeError);
+                assert.throws(() => run(method, 'node', [`${import.meta.dirname}/fixtures/echo`, 'foo\nbar']), TypeError);
             });
         }
 
         it('should handle commands with names of environment variables', async () => {
             // On Windows, the command resolves to a batch file, whose path can't contain %
             if (isWin) {
-                assert.throws(() => run(method, `${__dirname}/fixtures/%CD%`), TypeError);
+                assert.throws(() => run(method, `${import.meta.dirname}/fixtures/%CD%`), TypeError);
 
                 return;
             }
 
-            const { stdout } = await run(method, `${__dirname}/fixtures/%CD%`);
+            const { stdout } = await run(method, `${import.meta.dirname}/fixtures/%CD%`);
 
             assert.equal(stdout.trim(), 'special');
         });
 
         it('should handle optional spawn optional arguments correctly', async () => {
-            const { stdout: stdout1 } = await run(method, `${__dirname}/fixtures/say-foo`);
+            const { stdout: stdout1 } = await run(method, `${import.meta.dirname}/fixtures/say-foo`);
 
             assert.equal(stdout1.trim(), 'foo');
 
-            const { stdout: stdout2 } = await run(method, `${__dirname}/fixtures/say-foo`, { stdio: 'ignore' });
+            const { stdout: stdout2 } = await run(method, `${import.meta.dirname}/fixtures/say-foo`, { stdio: 'ignore' });
 
             assert.equal(stdout2, null);
 
-            const { stdout: stdout3 } = await run(method, `${__dirname}/fixtures/say-foo`, null, { stdio: 'ignore' });
+            const { stdout: stdout3 } = await run(method, `${import.meta.dirname}/fixtures/say-foo`, null, { stdio: 'ignore' });
 
             assert.equal(stdout3, null);
         });
@@ -423,16 +454,16 @@ run.methods.forEach((method) => {
             const args = [];
             const options = {};
 
-            await run(method, `${__dirname}/fixtures/say-foo`, args, options);
+            await run(method, `${import.meta.dirname}/fixtures/say-foo`, args, options);
 
             assert.deepEqual(args, []);
             assert.deepEqual(options, {});
         });
 
-        if (run.isMethodSync(method)) {
+        if (isMethodSync(method)) {
             it('should not set `error` if there is no error', () => {
                 // Like Node.js, see https://github.com/moxystudio/node-cross-spawn/issues/151
-                const result = spawn.sync('node', ['-e', '0'], { forceShell: run.isForceShell(method) });
+                const result = spawnSync('node', ['-e', '0'], { forceShell: isForceShell(method) });
 
                 assert.equal(result.status, 0);
                 assert.ok(!('error' in result));
@@ -440,11 +471,11 @@ run.methods.forEach((method) => {
         }
 
         it('should give correct exit code', async () => {
-            await assert.rejects(async () => run(method, 'node', [`${__dirname}/fixtures/exit-25`]), { exitCode: 25 });
+            await assert.rejects(async () => run(method, 'node', [`${import.meta.dirname}/fixtures/exit-25`]), { exitCode: 25 });
         });
 
         it('should work with a relative posix path to a command', async () => {
-            const relativeFixturesPath = path.relative(process.cwd(), `${__dirname}/fixtures`).replace(/\\/, '/');
+            const relativeFixturesPath = path.relative(process.cwd(), `${import.meta.dirname}/fixtures`).replace(/\\/, '/');
 
             const { stdout: stdout1 } = await run(method, `${relativeFixturesPath}/say-foo`);
 
@@ -464,7 +495,7 @@ run.methods.forEach((method) => {
         });
 
         it('should work with a relative posix path to a command with a custom `cwd`', async () => {
-            const relativeTestPath = path.relative(process.cwd(), __dirname).replace(/\\/, '/');
+            const relativeTestPath = path.relative(process.cwd(), import.meta.dirname).replace(/\\/, '/');
 
             const { stdout: stdout1 } = await run(method, 'fixtures/say-foo', { cwd: relativeTestPath });
 
@@ -485,7 +516,7 @@ run.methods.forEach((method) => {
 
         {
             const assertError = (err) => {
-                const syscall = run.isMethodSync(method) ? 'spawnSync' : 'spawn';
+                const syscall = isMethodSync(method) ? 'spawnSync' : 'spawn';
 
                 assert.ok(err.message.includes(syscall));
                 assert.ok(err.message.includes('ENOENT'));
@@ -501,7 +532,7 @@ run.methods.forEach((method) => {
                 return true;
             };
 
-            if (run.isMethodSync(method)) {
+            if (isMethodSync(method)) {
                 it('should fail with ENOENT if the command does not exist', () => {
                     assert.throws(() => run(method, 'somecommandthatwillneverexist', ['foo']), assertError);
                 });
@@ -522,13 +553,13 @@ run.methods.forEach((method) => {
             }
         }
 
-        if (run.isMethodSync(method)) {
+        if (isMethodSync(method)) {
             it('should NOT fail with ENOENT if the command actual exists but exited with 1', () => {
-                assert.throws(() => run(method, `${__dirname}/fixtures/exit-1`), (err) => err.code !== 'ENOENT');
+                assert.throws(() => run(method, `${import.meta.dirname}/fixtures/exit-1`), (err) => err.code !== 'ENOENT');
             });
         } else {
             it('should NOT emit `error` if the command actual exists but exited with 1', async () => {
-                const promise = run(method, `${__dirname}/fixtures/exit-1`);
+                const promise = run(method, `${import.meta.dirname}/fixtures/exit-1`);
 
                 promise.catch(() => {});
 
@@ -541,13 +572,13 @@ run.methods.forEach((method) => {
             });
         }
 
-        if (run.isMethodSync(method)) {
+        if (isMethodSync(method)) {
             it('should NOT fail with ENOENT if shebang command does not exist', () => {
-                assert.throws(() => run(method, `${__dirname}/fixtures/shebang-enoent`), (err) => err.code !== 'ENOENT');
+                assert.throws(() => run(method, `${import.meta.dirname}/fixtures/shebang-enoent`), (err) => err.code !== 'ENOENT');
             });
         } else {
             it('should NOT emit `error` if shebang command does not exist', async () => {
-                const promise = run(method, `${__dirname}/fixtures/shebang-enoent`);
+                const promise = run(method, `${import.meta.dirname}/fixtures/shebang-enoent`);
 
                 promise.catch(() => {});
 
@@ -561,7 +592,7 @@ run.methods.forEach((method) => {
             });
         }
 
-        if (run.isMethodSync(method)) {
+        if (isMethodSync(method)) {
             it('should fail with ENOENT a non-existing `cwd` was specified', () => {
                 assert.throws(() => run(method, 'fixtures/say-foo', { cwd: 'somedirthatwillneverexist' }), { code: 'ENOENT' });
             });
@@ -609,9 +640,9 @@ run.methods.forEach((method) => {
             });
         }
 
-        if (isWin && !run.isForceShell(method)) {
+        if (isWin && !isForceShell(method)) {
             it('should NOT spawn a shell for a .exe', async () => {
-                const { stdout } = await run(method, `${__dirname}/fixtures/win-ppid.js`);
+                const { stdout } = await run(method, `${import.meta.dirname}/fixtures/win-ppid.js`);
 
                 assert.equal(Number(stdout.trim()), process.pid);
             });
@@ -623,7 +654,7 @@ run.methods.forEach((method) => {
             it('should work if the path key is different in options.env', async () => {
                 const env = {
                     ...process.env,
-                    [differentPathKey]: `${__dirname}\\fixtures;${process.env[pathKey]}`,
+                    [differentPathKey]: `${import.meta.dirname}\\fixtures;${process.env[pathKey]}`,
                 };
 
                 delete env[pathKey];
@@ -640,7 +671,7 @@ if (isWin) {
     it('should rely on Node.js refusing to run batch files without a shell', () => {
         // Commands that don't resolve are passed to Node.js as is, so it must never run a batch file without cmd.exe,
         // as its arguments wouldn't be escaped for it. Node.js refuses since its fix for CVE-2024-27980
-        const file = `${__dirname}/fixtures/echo-forward.bat`;
+        const file = `${import.meta.dirname}/fixtures/echo-forward.bat`;
 
         assert.throws(() => childProcess.spawn(file, ['foo']), { code: 'EINVAL' });
         assert.equal(childProcess.spawnSync(file, ['foo']).error.code, 'EINVAL');
@@ -648,16 +679,13 @@ if (isWin) {
 }
 
 if (isWin) {
-    const { Worker } = require('worker_threads');
-    const { pathToFileURL } = require('url');
-
     // Spawns the command from a worker thread, which can't change the process cwd
     const spawnFromWorker = (command, cwd) => {
         const workerCode = [
             'const { parentPort, workerData } = require("worker_threads");',
-            'const spawn = require(workerData.modulePath);',
+            'const { spawnSync } = require(workerData.modulePath);',
             'const cwd = workerData.isUrl ? new URL(workerData.cwd) : workerData.cwd;',
-            'const result = spawn.sync(workerData.command, [], { cwd });',
+            'const result = spawnSync(workerData.command, [], { cwd });',
             'parentPort.postMessage({',
             '    status: result.status,',
             '    error: result.error && result.error.code,',
@@ -668,7 +696,7 @@ if (isWin) {
         const worker = new Worker(workerCode, {
             eval: true,
             workerData: {
-                modulePath: path.resolve(__dirname, '..'),
+                modulePath: path.resolve(import.meta.dirname, '..'),
                 command,
                 cwd: cwd instanceof URL ? cwd.href : cwd,
                 isUrl: cwd instanceof URL,
@@ -684,7 +712,7 @@ if (isWin) {
 
     describe('worker threads', () => {
         it('should resolve relative shebangs with a custom cwd', async () => {
-            const result = await spawnFromWorker('./fixtures/shebang', __dirname);
+            const result = await spawnFromWorker('./fixtures/shebang', import.meta.dirname);
 
             assert.equal(result.error, undefined);
             assert.equal(result.status, 0);
@@ -692,7 +720,7 @@ if (isWin) {
         });
 
         it('should resolve relative shebangs with a `file:` URL as custom cwd', async () => {
-            const result = await spawnFromWorker('./fixtures/shebang', pathToFileURL(`${__dirname}/`));
+            const result = await spawnFromWorker('./fixtures/shebang', pathToFileURL(`${import.meta.dirname}/`));
 
             assert.equal(result.error, undefined);
             assert.equal(result.status, 0);

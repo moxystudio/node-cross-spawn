@@ -1,7 +1,5 @@
-'use strict';
-
-const fs = require('fs');
-const shebangCommand = require('shebang-command');
+import fs from 'fs';
+import shebangCommand from 'shebang-command';
 
 function readShebang(command) {
     // Read the first 150 bytes from the file
@@ -29,4 +27,4 @@ function readShebang(command) {
     return shebangCommand(buffer.subarray(0, bytesRead).toString());
 }
 
-module.exports = readShebang;
+export { readShebang };

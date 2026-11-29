@@ -1,11 +1,9 @@
-'use strict';
-
-const { describe, it, afterEach, mock } = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const readShebang = require('./readShebang');
+import { describe, it, afterEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { readShebang } from './shebang.js';
 
 describe('readShebang', () => {
     afterEach(() => mock.restoreAll());
@@ -13,7 +11,7 @@ describe('readShebang', () => {
     it('should read the shebang command', () => {
         const close = mock.method(fs, 'closeSync');
 
-        assert.equal(readShebang(path.join(__dirname, '../../test/fixtures/shebang')), 'node');
+        assert.equal(readShebang(path.join(import.meta.dirname, '../../test/fixtures/shebang')), 'node');
         assert.equal(close.mock.callCount(), 1);
     });
 
@@ -31,7 +29,7 @@ describe('readShebang', () => {
     });
 
     it('should return null if the file has no shebang', () => {
-        assert.equal(readShebang(path.join(__dirname, '../../test/fixtures/echo.js')), null);
+        assert.equal(readShebang(path.join(import.meta.dirname, '../../test/fixtures/echo.js')), null);
     });
 
     it('should close the file descriptor when reading fails, including descriptor zero', () => {
@@ -50,7 +48,7 @@ describe('readShebang', () => {
         const open = mock.method(fs, 'openSync');
         const close = mock.method(fs, 'closeSync');
 
-        assert.equal(readShebang(__dirname), null);
+        assert.equal(readShebang(import.meta.dirname), null);
 
         // Opening a directory fails on Windows, but succeeds on other platforms and then reading fails
         assert.equal(close.mock.callCount(), open.mock.calls.filter((call) => call.error === undefined).length);

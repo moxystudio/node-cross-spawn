@@ -1,16 +1,14 @@
-'use strict';
-
-const { describe, it, before, after, beforeEach, afterEach, mock } = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { pathToFileURL } = require('url');
-const { Worker } = require('worker_threads');
-const resolveCommand = require('./resolveCommand');
+import { describe, it, before, after, beforeEach, afterEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { pathToFileURL } from 'url';
+import { Worker } from 'worker_threads';
+import { resolveCommand } from './command.js';
 
 const isWin = process.platform === 'win32';
-const testDir = path.resolve(__dirname, '../../test');
+const testDir = path.resolve(import.meta.dirname, '../../test');
 const fixturesDir = path.join(testDir, 'fixtures');
 const shebangFile = path.join(fixturesDir, 'shebang');
 
@@ -18,7 +16,7 @@ const shebangFile = path.join(fixturesDir, 'shebang');
 function resolveCommandFromWorker(command, { cwd, env }) {
     const workerCode = [
         'const { parentPort, workerData } = require("worker_threads");',
-        'const resolveCommand = require(workerData.modulePath);',
+        'const { resolveCommand } = require(workerData.modulePath);',
         'const cwd = workerData.isUrl ? new URL(workerData.cwd) : workerData.cwd;',
         'try {',
         '    const options = { cwd, env: workerData.env };',
@@ -31,7 +29,7 @@ function resolveCommandFromWorker(command, { cwd, env }) {
     const worker = new Worker(workerCode, {
         eval: true,
         workerData: {
-            modulePath: require.resolve('./resolveCommand'),
+            modulePath: path.join(import.meta.dirname, 'command.js'),
             command,
             cwd: cwd instanceof URL ? cwd.href : cwd,
             isUrl: cwd instanceof URL,

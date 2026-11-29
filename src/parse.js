@@ -1,10 +1,8 @@
-'use strict';
-
-const path = require('path');
-const resolveCommand = require('./util/resolveCommand');
-const escape = require('./util/escape');
-const validate = require('./util/validate');
-const readShebang = require('./util/readShebang');
+import path from 'path';
+import { resolveCommand } from './util/command.js';
+import * as escape from './util/escape.js';
+import * as validate from './util/validate.js';
+import { readShebang } from './util/shebang.js';
 
 const isWin = process.platform === 'win32';
 const isExecutableRegExp = /\.(?:com|exe)$/i;
@@ -120,4 +118,4 @@ function parse(command, args, options) {
     return options.shell ? parsed : parseNonShell(parsed);
 }
 
-module.exports = parse;
+export { parse };
