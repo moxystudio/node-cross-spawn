@@ -41,7 +41,7 @@ function quoteArgument(arg, escapedQuote) {
     return `${quoted}${'\\'.repeat(backslashes * 2)}"`;
 }
 
-// The command must have been validated with `validate.assertValidCommand()`, so it can't contain double quotes,
+// The command must have been validated with `assertValidCommand()`, so it can't contain double quotes,
 // `^` or `%`, and only needs to be quoted, for both batch files and other commands
 function escapeCommand(arg) {
     // Quote the command, so that cmd.exe treats it as a single name
@@ -51,7 +51,7 @@ function escapeCommand(arg) {
     return `"${arg}"`;
 }
 
-// The argument must have been validated with `validate.assertValidArgument()`
+// The argument must have been validated with `assertValidArgument()`
 function escapeArgument(arg) {
     // Convert to string
     arg = `${arg}`;
@@ -73,7 +73,7 @@ function escapeArgument(arg) {
 // Instead of escaping meta chars with ^, we rely on double quotes, which keep meta chars literal in both parses
 // This is the same approach taken by Rust after BatBadBut (CVE-2024-24576)
 
-// The argument must have been validated with `validate.assertValidArgument()`
+// The argument must have been validated with `assertValidArgument()`
 function escapeBatchArgument(arg) {
     // Convert to string
     arg = `${arg}`;
@@ -87,8 +87,4 @@ function escapeBatchArgument(arg) {
     return arg;
 }
 
-export {
-    escapeCommand as command,
-    escapeArgument as argument,
-    escapeBatchArgument as batchArgument,
-};
+export { escapeCommand, escapeArgument, escapeBatchArgument };

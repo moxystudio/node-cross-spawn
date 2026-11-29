@@ -1,7 +1,7 @@
 import path from 'path';
 import { resolveCommand } from './util/command.js';
-import * as escape from './util/escape.js';
-import * as validate from './util/validate.js';
+import { escapeCommand, escapeArgument, escapeBatchArgument } from './util/escape.js';
+import { assertValidCommand, assertValidArgument } from './util/validate.js';
 import { readShebang } from './util/shebang.js';
 
 const isWin = process.platform === 'win32';
@@ -36,7 +36,7 @@ function parseNonShell(parsed) {
 
     // Reject commands that can't be escaped for cmd.exe, e.g. with double quotes or trailing dots
     // This is done up front, so that they always throw the same error, whether or not they resolve to a file
-    validate.assertValidCommand(parsed.command);
+    assertValidCommand(parsed.command);
 
     // Resolve the command, adding support for shebangs
     resolveFiles(parsed);
@@ -52,7 +52,7 @@ function parseNonShell(parsed) {
     // the interpreter of a shebang script
     [parsed.command, parsed.commandFile, parsed.executableFile]
     .filter(Boolean)
-    .forEach((file) => validate.assertValidCommand(file));
+    .forEach((file) => assertValidCommand(file));
 
     // We don't need a shell if the command filename is an executable
     const needsShell = !isExecutableRegExp.test(parsed.executableFile);
@@ -66,17 +66,17 @@ function parseNonShell(parsed) {
         parsed.command = path.normalize(parsed.command);
 
         // Arguments can't contain values that can't be escaped for cmd.exe either, e.g. line breaks
-        parsed.args.forEach((arg) => validate.assertValidArgument(arg));
+        parsed.args.forEach((arg) => assertValidArgument(arg));
 
         // Escape command & arguments
         // Batch files need a different escaping strategy, see `src/util/escape.js` for more information
         if (isBatchFile(parsed.executableFile)) {
             // Run the batch file by its resolved path, so that cmd.exe runs exactly the file that was detected
-            parsed.command = escape.command(parsed.executableFile);
-            parsed.args = parsed.args.map((arg) => escape.batchArgument(arg));
+            parsed.command = escapeCommand(parsed.executableFile);
+            parsed.args = parsed.args.map((arg) => escapeBatchArgument(arg));
         } else {
-            parsed.command = escape.command(parsed.command);
-            parsed.args = parsed.args.map((arg) => escape.argument(arg));
+            parsed.command = escapeCommand(parsed.command);
+            parsed.args = parsed.args.map((arg) => escapeArgument(arg));
         }
 
         const shellCommand = [parsed.command].concat(parsed.args).join(' ');
