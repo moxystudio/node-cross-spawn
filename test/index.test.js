@@ -89,6 +89,13 @@ run.methods.forEach((method) => {
                 fs.readFileSync(`${__dirname}/fixtures/pre_()%!^&;, .bat`)
             );
 
+            // On Windows, the command resolves to a batch file, whose path can't contain ^ or %
+            if (isWin) {
+                assert.throws(() => run(method, `${__dirname}/fixtures/()%!^&;, `), TypeError);
+
+                return;
+            }
+
             const { stdout } = await run(method, `${__dirname}/fixtures/()%!^&;, `);
 
             assert.equal(stdout.trim(), 'special');
@@ -264,6 +271,27 @@ run.methods.forEach((method) => {
                 }
             });
 
+            it('should reject batch files whose resolved path contains ^ or %', async () => {
+                // The batch file sees its resolved path, e.g. in `%~dp0`, even if the command is just a name
+                const dirs = ['a^b', '100%', 'safe'].map((name) => path.join(__dirname, 'tmp', name));
+
+                for (const dir of dirs) {
+                    fs.mkdirSync(dir, { recursive: true });
+                    fs.writeFileSync(path.join(dir, 'cs-tool.bat'), '@echo off\r\necho tool ran\r\n');
+                }
+
+                const env = (dir) => ({ ...process.env, PATH: `${dir};${process.env[pathKey]}` });
+
+                for (const dir of dirs.slice(0, 2)) {
+                    assert.throws(() => run(method, 'cs-tool', { env: env(dir) }), TypeError);
+                    assert.throws(() => run(method, 'cs-tool', { cwd: dir }), TypeError);
+                }
+
+                const { stdout } = await run(method, 'cs-tool', { env: env(dirs[2]) });
+
+                assert.equal(stdout.trim(), 'tool ran');
+            });
+
             it('should reject commands with double quotes', () => {
                 // Windows file names can't contain double quotes, and cmd.exe would ignore them
                 const commands = [
@@ -362,6 +390,13 @@ run.methods.forEach((method) => {
         }
 
         it('should handle commands with names of environment variables', async () => {
+            // On Windows, the command resolves to a batch file, whose path can't contain %
+            if (isWin) {
+                assert.throws(() => run(method, `${__dirname}/fixtures/%CD%`), TypeError);
+
+                return;
+            }
+
             const { stdout } = await run(method, `${__dirname}/fixtures/%CD%`);
 
             assert.equal(stdout.trim(), 'special');
