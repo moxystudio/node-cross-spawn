@@ -16,7 +16,7 @@
   "homepage": "https://github.com/moxystudio/node-cross-spawn",
   "repository": {
     "type": "git",
-    "url": "git@github.com:moxystudio/node-cross-spawn.git"
+    "url": "git+https://github.com/moxystudio/node-cross-spawn.git"
   },
   "license": "MIT",
   "type": "module",
