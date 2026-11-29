@@ -101,7 +101,7 @@ Remember to always test your code on Windows!
 npm test
 
 # During development, in watch mode
-node --test --watch "test/*.test.js" "lib/**/*.test.js"
+node --test --watch "test/*.test.js" "src/**/*.test.js"
 ```
 
 

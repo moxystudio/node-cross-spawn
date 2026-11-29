@@ -23,8 +23,8 @@ const styleRules = {
     'no-unused-vars': ['error', { args: 'after-used', caughtErrors: 'none' }],
 };
 
-// Unit tests live next to the code they test, e.g. `lib/util/escape.test.js`, while `test/` keeps the end-to-end tests
-const testFiles = ['test/**/*.js', 'lib/**/*.test.js'];
+// Unit tests live next to the code they test, e.g. `src/util/escape.test.js`, while `test/` keeps the end-to-end tests
+const testFiles = ['test/**/*.js', 'src/**/*.test.js'];
 
 module.exports = [
     {
@@ -33,8 +33,8 @@ module.exports = [
     js.configs.recommended,
     {
         // Runtime code must keep working on the Node versions declared in `engines`
-        files: ['index.js', 'lib/**/*.js'],
-        ignores: ['lib/**/*.test.js'],
+        files: ['src/**/*.js'],
+        ignores: ['src/**/*.test.js'],
         languageOptions: {
             ecmaVersion: 2024,
             sourceType: 'commonjs',

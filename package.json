@@ -19,14 +19,14 @@
     "url": "git@github.com:moxystudio/node-cross-spawn.git"
   },
   "license": "MIT",
-  "main": "index.js",
+  "main": "src/index.js",
   "files": [
-    "lib",
-    "!lib/**/*.test.js"
+    "src",
+    "!src/**/*.test.js"
   ],
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test --experimental-test-coverage --test-coverage-include=index.js --test-coverage-include=\"lib/**/*.js\" --test-coverage-exclude=\"lib/**/*.test.js\" \"test/*.test.js\" \"lib/**/*.test.js\"",
+    "test": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-exclude=\"src/**/*.test.js\" \"test/*.test.js\" \"src/**/*.test.js\"",
     "prerelease": "npm t && npm run lint",
     "release": "commit-and-tag-version",
     "postrelease": "npm stage publish",
