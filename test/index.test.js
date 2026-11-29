@@ -583,6 +583,16 @@ run.methods.forEach((method) => {
         });
 
         if (isWin) {
+            it('should not run commands that don\'t exist through cmd.exe, so that Node.js reports ENOENT', () => {
+                // See https://github.com/moxystudio/node-cross-spawn/issues/104
+                const parsed = spawn._parse('somecommandthatwillneverexist', ['foo']);
+
+                assert.equal(parsed.command, 'somecommandthatwillneverexist');
+                assert.deepEqual(parsed.args, ['foo']);
+            });
+        }
+
+        if (isWin) {
             it('should use nodejs\' spawn when options.shell is specified (windows)', async () => {
                 const { stdout } = await run(method, 'echo', ['%RANDOM%'], { shell: true });
 
@@ -622,6 +632,17 @@ run.methods.forEach((method) => {
         }
     });
 });
+
+if (isWin) {
+    it('should rely on Node.js refusing to run batch files without a shell', () => {
+        // Commands that don't resolve are passed to Node.js as is, so it must never run a batch file without cmd.exe,
+        // as its arguments wouldn't be escaped for it. Node.js refuses since its fix for CVE-2024-27980
+        const file = `${__dirname}/fixtures/echo-forward.bat`;
+
+        assert.throws(() => childProcess.spawn(file, ['foo']), { code: 'EINVAL' });
+        assert.equal(childProcess.spawnSync(file, ['foo']).error.code, 'EINVAL');
+    });
+}
 
 if (isWin) {
     const { Worker } = require('worker_threads');
