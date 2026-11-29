@@ -584,6 +584,17 @@ run.methods.forEach((method) => {
             });
         }
 
+        it('should not fail with ENOENT if a command run with options.shell exits with 1', async () => {
+            expect.assertions(2);
+
+            try {
+                await run(method, 'exit 1', { shell: true });
+            } catch (err) {
+                expect(err.exitCode).toBe(1);
+                expect(err.code).not.toBe('ENOENT');
+            }
+        });
+
         if (isWin) {
             it('should use nodejs\' spawn when options.shell is specified (windows)', async () => {
                 const { stdout } = await run(method, 'echo', ['%RANDOM%'], { shell: true });
