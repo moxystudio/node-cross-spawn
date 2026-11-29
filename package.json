@@ -21,8 +21,12 @@
   "license": "MIT",
   "type": "module",
   "main": "./src/index.js",
+  "types": "./src/index.d.ts",
   "exports": {
-    ".": "./src/index.js",
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -32,7 +36,8 @@
   "scripts": {
     "lint": "eslint .",
     "test": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-exclude=\"src/**/*.test.js\" \"test/*.test.js\" \"src/**/*.test.js\"",
-    "prerelease": "npm t && npm run lint",
+    "typecheck": "tsc -p test/types",
+    "prerelease": "npm t && npm run typecheck && npm run lint",
     "release": "commit-and-tag-version",
     "postrelease": "npm stage publish",
     "prepare": "husky"
@@ -53,11 +58,13 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
     "commit-and-tag-version": "^13.5.0",
     "eslint": "^10.16.0",
     "globals": "^17.14.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3"
+    "lint-staged": "^17.6.3",
+    "typescript": "^7.0.2"
   },
   "engines": {
     "node": ">=22.13.0"
