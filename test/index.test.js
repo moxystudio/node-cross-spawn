@@ -9,6 +9,7 @@ const util = require('util');
 const pathKey = require('path-key').default();
 const run = require('./util/run');
 const spawn = require('../index');
+const parse = require('../lib/parse');
 
 const isWin = process.platform === 'win32';
 
@@ -347,7 +348,7 @@ run.methods.forEach((method) => {
             });
 
             it('should turn echo off, enable command extensions and disable delayed expansion in cmd.exe', () => {
-                const parsed = spawn._parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
+                const parsed = parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
 
                 assert.deepEqual(parsed.args.slice(0, 6), ['/d', '/q', '/e:on', '/v:off', '/s', '/c']);
             });
@@ -576,7 +577,7 @@ run.methods.forEach((method) => {
         if (isWin) {
             it('should not run commands that don\'t exist through cmd.exe, so that Node.js reports ENOENT', () => {
                 // See https://github.com/moxystudio/node-cross-spawn/issues/104
-                const parsed = spawn._parse('somecommandthatwillneverexist', ['foo']);
+                const parsed = parse('somecommandthatwillneverexist', ['foo']);
 
                 assert.equal(parsed.command, 'somecommandthatwillneverexist');
                 assert.deepEqual(parsed.args, ['foo']);

@@ -22,5 +22,3 @@ function spawnSync(command, args, options) {
 module.exports = spawn;
 module.exports.spawn = spawn;
 module.exports.sync = spawnSync;
-
-module.exports._parse = parse;
