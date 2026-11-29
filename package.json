@@ -35,7 +35,7 @@
   ],
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-exclude=\"src/**/*.test.js\" \"test/*.test.js\" \"src/**/*.test.js\"",
+    "test": "node --disable-warning=DEP0190 --test --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-exclude=\"src/**/*.test.js\" \"test/*.test.js\" \"src/**/*.test.js\"",
     "typecheck": "tsc -p test/types",
     "prerelease": "npm t && npm run typecheck && npm run lint",
     "release": "commit-and-tag-version",
