@@ -20,6 +20,8 @@ jobs:
 
             - run: npm run lint
 
+            - run: npm run typecheck
+
     unit:
         runs-on: ${{ matrix.os }}
         timeout-minutes: 15

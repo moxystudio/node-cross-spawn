@@ -106,6 +106,9 @@ Remember to always test your code on Windows!
 ```sh
 npm test
 
+# TypeScript types
+npm run typecheck
+
 # During development, in watch mode
 node --test --watch "test/*.test.js" "src/**/*.test.js"
 ```
