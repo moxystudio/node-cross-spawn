@@ -51,6 +51,8 @@ const result = spawnSync('npm', ['list', '-g', '-depth', '0'], { stdio: 'inherit
 const { spawn, spawnSync } = require('cross-spawn');
 ```
 
+TypeScript types are included, so `@types/cross-spawn` isn't needed.
+
 
 ## Caveats
 
