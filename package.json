@@ -29,7 +29,7 @@
     "test": "jest --env node --coverage",
     "prerelease": "npm t && npm run lint",
     "release": "standard-version",
-    "postrelease": "git push --follow-tags origin HEAD && npm publish",
+    "postrelease": "git push --follow-tags origin HEAD && npm publish --tag 7x",
     "prepare": "husky"
   },
   "jest": {
