@@ -264,6 +264,69 @@ run.methods.forEach((method) => {
                 }
             });
 
+            it('should reject commands with double quotes', () => {
+                // Windows file names can't contain double quotes, and cmd.exe would ignore them
+                const commands = [
+                    '"echo-forward.bat"',
+                    '"echo-forward"',
+                    '"echo-forward.bat',
+                    'echo-forward.bat"',
+                    'ech"o-forw"ard.bat',
+                    `"${process.execPath}"`,
+                ];
+
+                for (const command of commands) {
+                    assert.throws(() => run(method, command, ['foo'], { cwd: `${__dirname}/fixtures` }), TypeError);
+                }
+            });
+
+            it('should escape arguments for batch files whose command isn\'t written as a plain name or path', async () => {
+                // cmd.exe ends command names at the first space, tab, `,`, `;` or `=`, and finds them with the
+                // child's PATHEXT, so it may run a batch file that isn't obvious from the command
+                const fixtures = `${__dirname}/fixtures`;
+                const pathExtWithBatch = { ...process.env, PATHEXT: '.COM;.EXE;.BAT;.CMD' };
+                const cases = [
+                    // [command, options, whether the batch file must run]
+                    ['echo-forward.bat\t', {}, false],
+                    ['echo-forward.bat foo', {}, false],
+                    ['echo-forward foo', {}, false],
+                    ['echo-forward\tfoo', {}, false],
+                    ['echo-forward,foo', {}, false],
+                    ['echo-forward;foo', {}, false],
+                    ['echo-forward=foo', {}, false],
+                    ['echo-forward', { env: pathExtWithBatch }, true],
+                ];
+                const payloads = ['"&echo injected', '" & echo injected & "'];
+                const originalPathExt = process.env.PATHEXT;
+
+                for (const [command, options, mustRun] of cases) {
+                    for (const payload of payloads) {
+                        // The PATHEXT case checks that the child's PATHEXT is used, not the parent's
+                        if (options.env) {
+                            process.env.PATHEXT = '.COM;.EXE';
+                        }
+
+                        let stdout;
+
+                        try {
+                            ({ stdout } = await run(method, command, [payload], { cwd: fixtures, ...options }));
+                        } catch (err) {
+                            stdout = err.stdout || '';
+
+                            assert.ok(!mustRun, `${JSON.stringify(command)} failed: ${err.message}`);
+                        } finally {
+                            process.env.PATHEXT = originalPathExt;
+                        }
+
+                        assert.doesNotMatch(stdout, /^injected/m);
+
+                        if (mustRun) {
+                            assert.equal(stdout, payload);
+                        }
+                    }
+                }
+            });
+
             it('should turn echo off, enable command extensions and disable delayed expansion in cmd.exe', () => {
                 const parsed = spawn._parse(`${__dirname}/fixtures/echo-forward.bat`, ['!PATH!']);
 
