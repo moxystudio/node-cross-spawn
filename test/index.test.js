@@ -285,6 +285,17 @@ run.methods.forEach((method) => {
                 assert.equal(stdout.trim(), 'tool ran');
             });
 
+            it('should let batch files found in PATH know their own directory', async () => {
+                // cmd.exe sets %~dp0 to the current directory if a batch file is run with a quoted name found in PATH,
+                // which breaks batch files that use it to find their own files, e.g. Gradle's, see #203
+                const dir = path.join(__dirname, 'fixtures', 'own-dir');
+                const env = { ...process.env, [pathKey]: `${dir}${path.delimiter}${process.env[pathKey]}` };
+
+                const { stdout } = await run(method, 'print-own-dir', { cwd: path.join(__dirname, 'fixtures'), env });
+
+                assert.equal(stdout.trim().toLowerCase(), `${dir}${path.sep}`.toLowerCase());
+            });
+
             it('should reject commands with double quotes', () => {
                 // Windows file names can't contain double quotes, and cmd.exe would ignore them
                 const commands = [
