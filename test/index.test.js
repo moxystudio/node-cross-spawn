@@ -248,26 +248,18 @@ run.methods.forEach((method) => {
                 }
             });
 
-            it('should escape arguments when a batch file name has trailing dots or spaces', async () => {
-                // Windows strips trailing dots and spaces from file names, so cmd.exe still runs the batch file
-                const arg = '" & echo injected & "';
+            it('should reject commands ending with a dot or whitespace', () => {
+                // Windows strips trailing dots and spaces from file names, so cmd.exe would still run the batch file
                 const commands = [
                     `${__dirname}/fixtures/echo-forward.bat `,
                     `${__dirname}/fixtures/echo-forward.bat.`,
                     `${__dirname}/fixtures/echo-forward `,
                     `${__dirname}/fixtures/echo-forward. `,
+                    `${__dirname}/fixtures/echo-forward.bat\t`,
                 ];
 
                 for (const command of commands) {
-                    let stdout;
-
-                    try {
-                        ({ stdout } = await run(method, command, [arg]));
-                    } catch (err) {
-                        stdout = err.stdout || '';
-                    }
-
-                    assert.doesNotMatch(stdout, /^injected/m);
+                    assert.throws(() => run(method, command, ['foo']), { name: 'TypeError', code: 'ERR_INVALID_ARG_VALUE' });
                 }
             });
 
@@ -315,7 +307,6 @@ run.methods.forEach((method) => {
                 const pathExtWithBatch = { ...process.env, PATHEXT: '.COM;.EXE;.BAT;.CMD' };
                 const cases = [
                     // [command, options, whether the batch file must run]
-                    ['echo-forward.bat\t', {}, false],
                     ['echo-forward.bat foo', {}, false],
                     ['echo-forward foo', {}, false],
                     ['echo-forward\tfoo', {}, false],
