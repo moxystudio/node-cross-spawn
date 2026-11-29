@@ -60,8 +60,9 @@ function parseNonShell(parsed) {
     // If a shell is required, use cmd.exe and take care of escaping everything correctly
     // Note that `forceShell` is an hidden option used only in tests
     if (parsed.options.forceShell || needsShell) {
-        // Normalize posix paths into OS compatible paths (e.g.: foo/bar -> foo\bar)
-        // This is necessary otherwise it will always fail with ENOENT in those cases
+        // Normalize posix paths into OS compatible paths (e.g.: foo/bar -> foo\bar), as cmd.exe expects `\` as the path
+        // separator and might otherwise not find the command
+        // Batch files don't need it, as they are run by their resolved path below
         parsed.command = path.normalize(parsed.command);
 
         // Arguments can't contain values that can't be escaped for cmd.exe either, e.g. line breaks
