@@ -4,11 +4,12 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 7.x     | Yes |
+| 8.x     | Yes |
+| 7.x     | Security fixes |
 | 6.x     | Critical security fixes only, case by case |
 | < 6     | No |
 
-Please upgrade to the latest 7.x release to get all fixes.
+Please upgrade to the latest 8.x release to get all fixes.
 
 ## Reporting a vulnerability
 
