@@ -1,10 +1,7 @@
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-const url = require('url');
-// path-key is an ES module, which require() returns as a namespace object
-const getPathKey = require('path-key').default;
+import fs from 'fs';
+import path from 'path';
+import url from 'url';
+import getPathKey from 'path-key';
 
 const isWin = process.platform === 'win32';
 // A command with a path separator is a path, instead of a name to search for in PATH
@@ -111,4 +108,4 @@ function resolveCommand(parsed) {
     return resolveCommandAttempt(parsed) || resolveCommandAttempt(parsed, true);
 }
 
-module.exports = resolveCommand;
+export { resolveCommand };

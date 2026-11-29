@@ -1,7 +1,5 @@
-'use strict';
-
-const js = require('@eslint/js');
-const globals = require('globals');
+import js from '@eslint/js';
+import globals from 'globals';
 
 const styleRules = {
     strict: ['error', 'global'],
@@ -26,7 +24,8 @@ const styleRules = {
 // Unit tests live next to the code they test, e.g. `src/util/escape.test.js`, while `test/` keeps the end-to-end tests
 const testFiles = ['test/**/*.js', 'src/**/*.test.js'];
 
-module.exports = [
+// ESLint requires the config to be the default export
+export default [
     {
         ignores: ['coverage/', 'test/tmp/', 'test/fixtures/(*'],
     },
@@ -37,8 +36,8 @@ module.exports = [
         ignores: ['src/**/*.test.js'],
         languageOptions: {
             ecmaVersion: 2024,
-            sourceType: 'commonjs',
-            globals: globals.node,
+            sourceType: 'module',
+            globals: globals.nodeBuiltin,
         },
         rules: styleRules,
     },
@@ -46,8 +45,8 @@ module.exports = [
         files: ['eslint.config.js', ...testFiles],
         languageOptions: {
             ecmaVersion: 'latest',
-            sourceType: 'commonjs',
-            globals: globals.node,
+            sourceType: 'module',
+            globals: globals.nodeBuiltin,
         },
         rules: styleRules,
     },

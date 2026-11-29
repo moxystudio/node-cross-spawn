@@ -1,5 +1,3 @@
-'use strict';
-
 // See http://www.robvanderwoude.com/escapechars.php
 // Note that % is not included because escaping it with ^ doesn't prevent %VAR% expansion if
 // a variable named `VAR^` exists, see `escapePercent()` below
@@ -89,6 +87,8 @@ function escapeBatchArgument(arg) {
     return arg;
 }
 
-module.exports.command = escapeCommand;
-module.exports.argument = escapeArgument;
-module.exports.batchArgument = escapeBatchArgument;
+export {
+    escapeCommand as command,
+    escapeArgument as argument,
+    escapeBatchArgument as batchArgument,
+};

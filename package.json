@@ -19,7 +19,12 @@
     "url": "git@github.com:moxystudio/node-cross-spawn.git"
   },
   "license": "MIT",
-  "main": "src/index.js",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
   "files": [
     "src",
     "!src/**/*.test.js"

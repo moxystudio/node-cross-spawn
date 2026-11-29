@@ -1,7 +1,5 @@
-'use strict';
-
-const cp = require('child_process');
-const parse = require('./parse');
+import cp from 'child_process';
+import { parse } from './parse.js';
 
 function spawn(command, args, options) {
     // Parse the arguments
@@ -19,6 +17,4 @@ function spawnSync(command, args, options) {
     return cp.spawnSync(parsed.command, parsed.args, parsed.options);
 }
 
-module.exports = spawn;
-module.exports.spawn = spawn;
-module.exports.sync = spawnSync;
+export { spawn, spawnSync };

@@ -1,6 +1,4 @@
-'use strict';
-
-const spawn = require('../../src/index');
+import { spawn, spawnSync } from '../../src/index.js';
 
 function isForceShell(method) {
     return /-force-shell$/.test(method);
@@ -29,7 +27,7 @@ function resolveRun(exitCode, stdout, stderr) {
 }
 
 function runSync(command, args, options) {
-    const { error, status, stdout, stderr } = spawn.sync(command, args, options);
+    const { error, status, stdout, stderr } = spawnSync(command, args, options);
 
     if (error) {
         throw error;
@@ -111,7 +109,6 @@ function run(method, command, args, options) {
         runAsync(command, args, options);
 }
 
-module.exports = run;
-module.exports.methods = ['spawn-force-shell', 'spawn', 'sync-force-shell', 'sync'];
-module.exports.isMethodSync = isMethodSync;
-module.exports.isForceShell = isForceShell;
+const methods = ['spawn-force-shell', 'spawn', 'sync-force-shell', 'sync'];
+
+export { run, methods, isMethodSync, isForceShell };
