@@ -12,14 +12,9 @@ A cross platform solution to node's spawn and spawnSync.
 
 ## Installation
 
-Node.js 22.13 and up:
-`$ npm install cross-spawn`
-
-Node.js 8 to 22.12:
-`$ npm install cross-spawn@7`
-
-Node.js 7 and under:
-`$ npm install cross-spawn@6`
+```sh
+npm install cross-spawn
+```
 
 ## Why
 
@@ -102,8 +97,12 @@ Remember to always test your code on Windows!
 
 ## Tests
 
-`$ npm test`   
-`$ node --test --watch "test/*.test.js" "lib/**/*.test.js"` during development
+```sh
+npm test
+
+# During development, in watch mode
+node --test --watch "test/*.test.js" "lib/**/*.test.js"
+```
 
 
 ## Releasing
