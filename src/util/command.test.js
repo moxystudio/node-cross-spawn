@@ -104,6 +104,25 @@ describe('resolveCommand', () => {
         it('should not resolve commands that are in none of them', () => {
             assert.equal(resolveCommand({ command: 'shebang', options: { env: envWithPath(testDir) } }), undefined);
         });
+
+        it('should skip files that can\'t be read', () => {
+            // e.g. on Windows, the App Execution Aliases of Microsoft Store apps, such as `winget.exe`, fail with EACCES
+            const unreadableDir = path.join(testDir, 'unreadable');
+            const { statSync } = fs;
+
+            mock.method(fs, 'statSync', (file, options) => {
+                if (path.dirname(file) === unreadableDir) {
+                    throw Object.assign(new Error(`EACCES: permission denied, stat '${file}'`), { code: 'EACCES' });
+                }
+
+                return statSync(file, options);
+            });
+
+            const env = envWithPath([unreadableDir, fixturesDir].join(path.delimiter));
+
+            assert.equal(resolveCommand({ command: 'shebang', options: { env } }), shebangFile);
+            assert.equal(resolveCommand({ command: 'somecommandthatwillneverexist', options: { env } }), undefined);
+        });
     });
 
     it('should not resolve commands if the cwd is a URL other than `file:`', () => {
