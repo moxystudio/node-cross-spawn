@@ -58,7 +58,16 @@ function getExtensions(command, pathExt, withoutPathExt) {
 
 // Whether the file is executable, on Windows by its extension, like cmd.exe, and elsewhere by its permissions
 function isExecutable(file, pathExt, withoutPathExt) {
-    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    let stat;
+
+    // A file that can't be read is skipped, like `which` did, instead of failing the whole lookup
+    // e.g. on Windows, the App Execution Aliases of Microsoft Store apps, such as `winget.exe`, fail with EACCES,
+    // and a PATH entry on a network share that can't be reached fails with UNKNOWN
+    try {
+        stat = fs.statSync(file, { throwIfNoEntry: false });
+    } catch {
+        return false;
+    }
 
     if (!stat || !stat.isFile()) {
         return false;
