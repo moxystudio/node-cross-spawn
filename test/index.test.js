@@ -110,6 +110,41 @@ methods.forEach((method) => {
             assert.equal(stdout3, 'shebang works!');
         });
 
+        it('should support arguments and variables in shebangs', async () => {
+            const file = `${import.meta.dirname}/fixtures/shebang-args`;
+            const args = ['--foo', 'a "b" %PATH%'];
+            const execArgv = ['--title=shebang', '--no-warnings'];
+
+            // Test if variables are read from the process.env
+            process.env.BAR = 'bar';
+
+            try {
+                const { stdout } = await run(method, file, args);
+
+                assert.deepEqual(JSON.parse(stdout), ['foo-bar', execArgv, args]);
+            } finally {
+                delete process.env.BAR;
+            }
+
+            // Test if variables are read from the options.env
+            const { stdout } = await run(method, file, args, { env: { ...process.env, BAR: 'baz' } });
+
+            assert.deepEqual(JSON.parse(stdout), ['foo-baz', execArgv, args]);
+        });
+
+        if (isWin) {
+            it('should find the program of a shebang in the `PATH` it sets', async () => {
+                const file = path.resolve(import.meta.dirname, 'tmp/shebang');
+                const env = { ...process.env, DIR: `${import.meta.dirname}/fixtures` };
+
+                fs.writeFileSync(file, '#!/usr/bin/env -S "PATH=${DIR};${PATH}" echo-forward');
+
+                const { stdout } = await run(method, file, ['%PATH%'], { env });
+
+                assert.equal(stdout, `${file}\n%PATH%`);
+            });
+        }
+
         it('should handle commands with special shell chars', async () => {
             fs.writeFileSync(
                 `${import.meta.dirname}/fixtures/()%!^&;, `,
