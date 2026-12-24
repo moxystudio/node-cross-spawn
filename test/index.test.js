@@ -316,6 +316,44 @@ methods.forEach((method) => {
                 assert.equal(stdout.trim(), 'tool ran');
             });
 
+            it('should run executables whose path contains ^ or %', async () => {
+                // An executable doesn't go through cmd.exe, which is the only place ^ and % are special, see #221
+                for (const name of ['100%', 'a^b']) {
+                    const dir = path.join(import.meta.dirname, 'tmp', name);
+                    fs.mkdirSync(dir, { recursive: true });
+                    const exe = path.join(dir, 'node.exe');
+                    if (!fs.existsSync(exe)) {
+                        fs.copyFileSync(process.execPath, exe);
+                    }
+
+                    if (isForceShell(method)) {
+                        // A command that is forced through cmd.exe is still rejected
+                        assert.throws(() => run(method, exe, ['-p', '1']), TypeError);
+
+                        continue;
+                    }
+
+                    const { stdout } = await run(method, exe, ['-p', '1']);
+
+                    assert.equal(stdout.trim(), '1');
+                }
+            });
+
+            it('should run shebang scripts whose path contains ^ or %', async () => {
+                // cmd.exe runs the interpreter of the shebang, and the script is an argument of it, see #221
+                for (const name of ['100%', 'a^b']) {
+                    const dir = path.join(import.meta.dirname, 'tmp', name);
+                    fs.mkdirSync(dir, { recursive: true });
+                    const script = path.join(dir, 'cs-script.js');
+
+                    fs.writeFileSync(script, '#!/usr/bin/env node\nconsole.log("script ran");\n');
+
+                    const { stdout } = await run(method, script);
+
+                    assert.equal(stdout.trim(), 'script ran');
+                }
+            });
+
             it('should let batch files found in PATH know their own directory', async () => {
                 // cmd.exe sets %~dp0 to the current directory if a batch file is run with a quoted name found in PATH,
                 // which breaks batch files that use it to find their own files, e.g. Gradle's, see #203

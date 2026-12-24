@@ -1,7 +1,7 @@
 import path from 'path';
 import { resolveCommand } from './util/command.js';
 import { escapeCommand, escapeArgument, escapeBatchArgument } from './util/escape.js';
-import { assertValidCommand, assertValidArgument } from './util/validate.js';
+import { assertValidCommand, assertValidShellCommand, assertValidArgument } from './util/validate.js';
 import { readShebang } from './util/shebang.js';
 
 const isWin = process.platform === 'win32';
@@ -60,6 +60,13 @@ function parseNonShell(parsed) {
     // If a shell is required, use cmd.exe and take care of escaping everything correctly
     // Note that `forceShell` is an hidden option used only in tests
     if (parsed.options.forceShell || needsShell) {
+        // cmd.exe removes `^` and expands `%VAR%` in the quoted command, so the command and the file it runs can't
+        // contain them. An executable that runs without cmd.exe takes its path as is, so `^` and `%` are only
+        // rejected here, see #221
+        [parsed.command, parsed.executableFile]
+        .filter(Boolean)
+        .forEach((file) => assertValidShellCommand(file));
+
         // Normalize posix paths into OS compatible paths (e.g.: foo/bar -> foo\bar), as cmd.exe expects `\` as the path
         // separator and might otherwise not find the command
         // Batch files don't need it, as they are run by their resolved path below

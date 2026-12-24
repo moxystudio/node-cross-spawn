@@ -7,9 +7,10 @@ const lineBreakRegExp = /[\r\n]/;
 // e.g. for `"foo.bat"`
 const doubleQuoteRegExp = /"/;
 
-// Batch files may parse their own path again, e.g. with `call "%~dp0other.bat"`, where `%` would expand variables
-// and `^` would be removed, so their path can't contain them, like Rust does
-// They are rejected in any command, so that the same rules apply to all of them
+// cmd.exe removes `^` and expands `%VAR%` in the command line, even inside double quotes, and batch files may
+// parse their own path again, e.g. with `call "%~dp0other.bat"`, where `%` would expand variables and `^` would be
+// removed, so the command and the file it runs can't contain them, like Rust does
+// Commands that don't go through cmd.exe, such as an .exe, take their path as is, so they may contain them, see #221
 const caretOrPercentRegExp = /[\^%]/;
 
 // Windows strips trailing dots and spaces from file names, so e.g. cmd.exe runs `foo.bat ` as `foo.bat`, a batch file
@@ -33,12 +34,18 @@ function assertValidCommand(command) {
         throw createInvalidValueError('The command cannot contain double quotes on Windows, pass its path without quotes');
     }
 
-    if (caretOrPercentRegExp.test(command)) {
-        throw createInvalidValueError('The command and the file it resolves to cannot contain ^ or % on Windows');
-    }
-
     if (trailingDotOrWhitespaceRegExp.test(command)) {
         throw createInvalidValueError('The command cannot end with a dot or whitespace on Windows');
+    }
+}
+
+// Validates, on Windows, a command that goes through cmd.exe, or the file cmd.exe runs
+// Only these can see `^` and `%`: a command that runs without cmd.exe, such as an .exe, takes its path as is
+function assertValidShellCommand(command) {
+    assertValidCommand(command);
+
+    if (caretOrPercentRegExp.test(command)) {
+        throw createInvalidValueError('The command and the file it resolves to cannot contain ^ or % on Windows');
     }
 }
 
@@ -49,4 +56,4 @@ function assertValidArgument(arg) {
     }
 }
 
-export { assertValidCommand, assertValidArgument };
+export { assertValidCommand, assertValidShellCommand, assertValidArgument };
