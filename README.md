@@ -97,8 +97,10 @@ When passing untrusted input on Windows, validate it so that only a safe subset 
 
 ### Shebangs support
 
-While `cross-spawn` handles shebangs on Windows, its support is limited. More specifically, it just supports `#!/usr/bin/env <program>` where `<program>` must not contain any arguments.   
-If you would like to have the shebang support improved, feel free to contribute via a pull-request.
+On Windows, `cross-spawn` runs scripts with the program in their shebang, including its arguments and variables, e.g. `#!/usr/bin/env node`, `#!/bin/sh -e` or `#!/usr/bin/env -S NODE_ENV=production node --no-warnings`:
+
+- Paths starting with `/`, such as `/usr/bin/node`, don't exist on Windows, so only the name of the program is used, which must be in the `PATH`.
+- The options of `env` aren't supported, except for `-S`, which Linux needs to pass arguments.
 
 Remember to always test your code on Windows!
 

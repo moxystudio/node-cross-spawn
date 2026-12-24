@@ -1,0 +1,5 @@
+#!/usr/bin/env -S FOO=foo-${BAR} node --title=shebang --no-warnings
+
+'use strict';
+
+process.stdout.write(JSON.stringify([process.env.FOO, process.execArgv, process.argv.slice(2)]));

@@ -16,11 +16,12 @@ function resolveFiles(parsed) {
     parsed.commandFile = resolveCommand(parsed);
     parsed.executableFile = parsed.commandFile;
 
-    const shebang = parsed.commandFile && readShebang(parsed.commandFile);
+    const shebang = parsed.commandFile && readShebang(parsed.commandFile, parsed.options.env || process.env);
 
     if (shebang) {
-        parsed.args.unshift(parsed.commandFile);
-        parsed.command = shebang;
+        parsed.args.unshift(...shebang.args, parsed.commandFile);
+        parsed.command = shebang.command;
+        parsed.options.env = shebang.env;
         parsed.executableFile = resolveCommand(parsed);
     }
 }
