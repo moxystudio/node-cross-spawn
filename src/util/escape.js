@@ -41,7 +41,7 @@ function quoteArgument(arg, escapedQuote) {
     return `${quoted}${'\\'.repeat(backslashes * 2)}"`;
 }
 
-// The command must have been validated with `assertValidCommand()`, so it can't contain double quotes,
+// The command must have been validated with `assertValidShellCommand()`, so it can't contain double quotes,
 // `^` or `%`, and only needs to be quoted, for both batch files and other commands
 function escapeCommand(arg) {
     // Quote the command, so that cmd.exe treats it as a single name
